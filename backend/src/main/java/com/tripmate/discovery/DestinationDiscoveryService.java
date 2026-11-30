@@ -241,7 +241,7 @@ public class DestinationDiscoveryService {
         Instant checked = Instant.now();
         for (int i = 0; i < list.places().size(); i++) {
             var item = list.places().get(i);
-            int popularity = LIST_POPULARITY - i;
+            int popularity = Math.max(1, LIST_POPULARITY - i);
             String found = unique.entrySet().stream()
                     .filter(e -> item.wikidataId() != null && e.getKey().equals("wikidata:" + item.wikidataId())
                             // Never attach a list entry to a junk record such as a bare "Aarti" label.
@@ -251,6 +251,7 @@ public class DestinationDiscoveryService {
             if (found != null) {
                 DiscoveredPlace place = unique.get(found);
                 if (value(place.popularityScore()) < popularity) unique.put(found, place.toBuilder().popularityScore(popularity).build());
+                if (!item.tripTypes().isEmpty()) unique.put(found, unique.get(found).toBuilder().tripTypes(item.tripTypes()).build());
                 continue;
             }
             DiscoveryCategory itemCategory = item.activity() ? DiscoveryCategory.ADVENTURE : guessCategory(item.name());
@@ -266,14 +267,16 @@ public class DestinationDiscoveryService {
             // Real distance when the place has coordinates; UNMAPPED_DISTANCE tells the app to say "Location not mapped".
             double distance = mapped ? Math.round(haversine(destination.latitude().doubleValue(), destination.longitude().doubleValue(),
                     item.latitude(), item.longitude()) * 10) / 10.0 : UNMAPPED_DISTANCE;
-            String note = mapped ? "Recommended in " + city + "."
-                    : "Recommended in " + city + ". Exact location isn't mapped yet; search it in Maps before you go.";
+            String lead = item.fromInstagram() ? "Popular with travellers on Instagram in " + city + "." : "Recommended in " + city + ".";
+            String note = mapped ? lead : lead + " Exact location isn't mapped yet; search it in Maps before you go.";
             unique.put(id, DiscoveredPlace.builder().externalId(id).name(item.name()).category(itemCategory)
                     .latitude(lat).longitude(lon).distanceKm(distance)
                     .itemType(item.activity() ? DiscoveryItemType.ACTIVITY : DiscoveryItemType.PLACE)
                     .saveCategory(item.activity() ? com.tripmate.place.PlaceCategory.ACTIVITY : com.tripmate.place.PlaceCategory.ATTRACTION)
                     .description(note).shortDescription(note).city(city).state(list.state())
-                    .sourceName(item.verified() ? "Suttru recommended list" : "Suttru recommended list (not source-verified)")
+                    .sourceName(item.fromInstagram() ? "Suttru traveller picks (from Instagram travel posts)"
+                            : item.verified() ? "Suttru recommended list" : "Suttru recommended list (not source-verified)")
+                    .tripTypes(item.tripTypes())
                     .sourceUrl(source).sourceLastCheckedAt(checked).confidenceScore(.7).popularityScore(popularity)
                     .priceStatus(PriceStatus.UNKNOWN).priceType(PriceType.UNKNOWN)
                     .mapUrl(mapped ? "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon

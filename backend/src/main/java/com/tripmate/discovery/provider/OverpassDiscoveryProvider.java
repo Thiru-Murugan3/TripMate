@@ -154,7 +154,7 @@ public class OverpassDiscoveryProvider implements DiscoveryProvider {
                     first(tags.path("booking").asText(null), tags.path("contact:booking").asText(null)), null,
                     mapUrl(latitude, longitude), price.status(), price.type(), price.currency(), price.options(),
                     name(), sourceUrl, checkedAt, price.expiresAt(), price.expired(), confidence(tags, website, primary, price),
-                    rating, integer(tags, "rating:count"), popularity(tags), family, openNow(tags.path("opening_hours").asText(null)), false
+                    rating, integer(tags, "rating:count"), popularity(tags), family, openNow(tags.path("opening_hours").asText(null)), false, List.of()
             );
             String key = normalize(name) + "|" + latitude.setScale(3, RoundingMode.HALF_UP)
                     + "|" + longitude.setScale(3, RoundingMode.HALF_UP);

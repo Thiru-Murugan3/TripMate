@@ -13,17 +13,29 @@ import java.util.*;
 /**
  * Suttru's bundled list of up to 30 recommended places for each Indian destination
  * (built from Wikivoyage, Wikidata and a small set of reviewed additions).
- * Loaded once from {@code discovery/recommended-places.json}.
+ * Loaded once from {@code discovery/recommended-places.json}. Places travellers shared on Instagram travel posts
+ * ({@code discovery/instagram-places.json}, source "ig") are added to the same destination lists, each with the
+ * trip types (adventure, family, friends, couple) it suits and, where one could be found, its map location.
  */
 @Service
 @Slf4j
 public class RecommendedPlacesCatalogue {
     static final String RESOURCE = "discovery/recommended-places.json";
+    static final String INSTAGRAM_RESOURCE = "discovery/instagram-places.json";
+    public static final String SOURCE_INSTAGRAM = "ig";
 
     private volatile Map<String, Destination> byName;
     private volatile List<Destination> all;
 
-    public record Place(String name, String category, String wikidataId, boolean verified, String source, Double latitude, Double longitude) {
+    public record Place(String name, String category, String wikidataId, boolean verified, String source, Double latitude, Double longitude,
+                        List<String> tripTypes) {
+        public Place {
+            tripTypes = tripTypes == null ? List.of() : List.copyOf(tripTypes);
+        }
+        public Place(String name, String category, String wikidataId, boolean verified, String source, Double latitude, Double longitude) {
+            this(name, category, wikidataId, verified, source, latitude, longitude, List.of());
+        }
+        public boolean fromInstagram() { return SOURCE_INSTAGRAM.equals(source); }
         public boolean mapped() { return latitude != null && longitude != null; }
         public boolean activity() { return "A".equals(category); }
     }
@@ -103,30 +115,63 @@ public class RecommendedPlacesCatalogue {
         if (byName != null) return;
         synchronized (this) {
             if (byName != null) return;
+            List<Destination> list = new ArrayList<>(read(RESOURCE));
+            for (Destination extra : read(INSTAGRAM_RESOURCE)) merge(list, extra);
             Map<String, Destination> names = new HashMap<>();
-            List<Destination> list = new ArrayList<>();
-            try (InputStream in = new ClassPathResource(RESOURCE).getInputStream()) {
-                JsonNode root = new ObjectMapper().readTree(in);
-                for (JsonNode d : root.path("destinations")) {
-                    List<Place> places = new ArrayList<>();
-                    for (JsonNode p : d.path("places")) {
-                        places.add(new Place(p.path("n").asText(), p.path("c").asText("S"), p.hasNonNull("q") ? p.path("q").asText() : null,
-                                p.path("v").asInt() == 1, p.path("s").asText("sx"),
-                                p.hasNonNull("la") ? p.path("la").asDouble() : null, p.hasNonNull("lo") ? p.path("lo").asDouble() : null));
-                    }
-                    Destination dest = new Destination(d.path("title").asText(), d.path("state").asText(""),
-                            d.hasNonNull("lat") ? d.path("lat").asDouble() : null, d.hasNonNull("lon") ? d.path("lon").asDouble() : null,
-                            d.path("guide").asText(""), List.copyOf(places));
-                    list.add(dest);
-                    String title = dest.title().replaceAll("\\s*\\(.*\\)\\s*$", "");
-                    names.putIfAbsent(WikivoyageGuideService.normalize(title), dest);
-                    names.putIfAbsent(WikivoyageGuideService.normalize(dest.title()), dest);
-                }
-            } catch (Exception ex) {
-                log.warn("Recommended places catalogue unavailable: {}", ex.getClass().getSimpleName());
+            for (Destination dest : list) {
+                String title = dest.title().replaceAll("\\s*\\(.*\\)\\s*$", "");
+                names.putIfAbsent(WikivoyageGuideService.normalize(title), dest);
+                names.putIfAbsent(WikivoyageGuideService.normalize(dest.title()), dest);
             }
             all = List.copyOf(list);
             byName = Map.copyOf(names);
         }
+    }
+
+    private List<Destination> read(String resource) {
+        ClassPathResource file = new ClassPathResource(resource);
+        if (!file.exists()) return List.of();
+        List<Destination> list = new ArrayList<>();
+        try (InputStream in = file.getInputStream()) {
+            JsonNode root = new ObjectMapper().readTree(in);
+            for (JsonNode d : root.path("destinations")) {
+                List<Place> places = new ArrayList<>();
+                for (JsonNode p : d.path("places")) {
+                    List<String> types = new ArrayList<>();
+                    for (JsonNode t : p.path("tt")) types.add(t.asText());
+                    places.add(new Place(p.path("n").asText(), p.path("c").asText("S"), p.hasNonNull("q") ? p.path("q").asText() : null,
+                            p.path("v").asInt() == 1, p.path("s").asText("sx"),
+                            p.hasNonNull("la") ? p.path("la").asDouble() : null, p.hasNonNull("lo") ? p.path("lo").asDouble() : null, types));
+                }
+                list.add(new Destination(d.path("title").asText(), d.path("state").asText(""),
+                        d.hasNonNull("lat") ? d.path("lat").asDouble() : null, d.hasNonNull("lon") ? d.path("lon").asDouble() : null,
+                        d.path("guide").asText(""), List.copyOf(places)));
+            }
+        } catch (Exception ex) {
+            log.warn("Recommended places catalogue {} unavailable: {}", resource, ex.getClass().getSimpleName());
+        }
+        return list;
+    }
+
+    private static String bareTitle(String title) {
+        return WikivoyageGuideService.normalize(title.replaceAll("\\s*\\(.*\\)\\s*$", ""));
+    }
+
+    /** Adds the extra destination's places after the existing list of the same destination, or as a new destination. */
+    private static void merge(List<Destination> list, Destination extra) {
+        String key = bareTitle(extra.title());
+        for (int i = 0; i < list.size(); i++) {
+            Destination d = list.get(i);
+            boolean sameArea = d.latitude() == null || d.longitude() == null || extra.latitude() == null || extra.longitude() == null
+                    || WikivoyageGuideService.distanceKm(d.latitude(), d.longitude(), extra.latitude(), extra.longitude()) <= 40;
+            if (!bareTitle(d.title()).equals(key) || !sameArea) continue;
+            List<Place> places = new ArrayList<>(d.places());
+            for (Place add : extra.places()) {
+                if (places.stream().noneMatch(have -> sameName(have.name(), add.name(), d.title()))) places.add(add);
+            }
+            list.set(i, new Destination(d.title(), d.state(), d.latitude(), d.longitude(), d.guideUrl(), List.copyOf(places)));
+            return;
+        }
+        list.add(extra);
     }
 }

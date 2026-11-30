@@ -235,6 +235,7 @@ import { TripService } from '../../core/services/trip.service';
 
               <span class="category-badge">{{ formatCategory(place.category) }}</span>
               <span *ngIf="place.activityType" class="activity-type-badge">{{ place.activityType }}</span>
+              <span *ngFor="let type of place.tripTypes" class="activity-type-badge trip-type-badge">{{ type | titlecase }}</span>
               <span class="verification-badge" [class.verified]="place.priceStatus === 'VERIFIED' || place.priceStatus === 'FREE'" [class.expired]="place.verificationExpired">
                 {{ place.verificationExpired ? 'May have changed' : priceStatusLabel(place) }}
               </span>

@@ -126,6 +126,8 @@ export interface DiscoveredPlace {
   familyFriendly?: boolean;
   openNow?: boolean;
   curated?: boolean;
+  /** Trip types this place suits: ADVENTURE, FAMILY, FRIENDS, COUPLE. */
+  tripTypes?: string[];
 }
 
 export interface DestinationDiscoveryResponse {

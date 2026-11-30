@@ -43,7 +43,7 @@ public class CuratedDiscoveryMapper {
                 item.getCurrency(), prices, item.getSourceName(), item.getSourceUrl(), item.getSourceLastCheckedAt(),
                 item.getVerificationExpiresAt(), expired, item.getConfidenceScore().doubleValue(),
                 item.getRating() == null ? null : item.getRating().doubleValue(), item.getRatingCount(),
-                item.getPopularityScore(), item.getFamilyFriendly(), openNow, true
+                item.getPopularityScore(), item.getFamilyFriendly(), openNow, true, List.of()
         );
     }
 
