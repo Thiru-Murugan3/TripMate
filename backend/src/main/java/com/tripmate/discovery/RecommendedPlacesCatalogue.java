@@ -160,18 +160,23 @@ public class RecommendedPlacesCatalogue {
     /** Adds the extra destination's places after the existing list of the same destination, or as a new destination. */
     private static void merge(List<Destination> list, Destination extra) {
         String key = bareTitle(extra.title());
+        int target = -1;
+        double nearest = NEAREST_FALLBACK_KM;
         for (int i = 0; i < list.size(); i++) {
             Destination d = list.get(i);
-            boolean sameArea = d.latitude() == null || d.longitude() == null || extra.latitude() == null || extra.longitude() == null
-                    || WikivoyageGuideService.distanceKm(d.latitude(), d.longitude(), extra.latitude(), extra.longitude()) <= 40;
-            if (!bareTitle(d.title()).equals(key) || !sameArea) continue;
-            List<Place> places = new ArrayList<>(d.places());
-            for (Place add : extra.places()) {
-                if (places.stream().noneMatch(have -> sameName(have.name(), add.name(), d.title()))) places.add(add);
-            }
-            list.set(i, new Destination(d.title(), d.state(), d.latitude(), d.longitude(), d.guideUrl(), List.copyOf(places)));
-            return;
+            boolean located = d.latitude() != null && d.longitude() != null && extra.latitude() != null && extra.longitude() != null;
+            double km = located ? WikivoyageGuideService.distanceKm(d.latitude(), d.longitude(), extra.latitude(), extra.longitude()) : Double.MAX_VALUE;
+            // Same name within 40 km is the same destination; otherwise only a destination within the nearest-fallback
+            // distance is (Coorg and its main town Madikeri), so neighbouring towns keep their own lists.
+            if (bareTitle(d.title()).equals(key) && (!located || km <= 40)) { target = i; break; }
+            if (km <= nearest) { nearest = km; target = i; }
         }
-        list.add(extra);
+        if (target < 0) { list.add(extra); return; }
+        Destination d = list.get(target);
+        List<Place> places = new ArrayList<>(d.places());
+        for (Place add : extra.places()) {
+            if (places.stream().noneMatch(have -> sameName(have.name(), add.name(), d.title()))) places.add(add);
+        }
+        list.set(target, new Destination(d.title(), d.state(), d.latitude(), d.longitude(), d.guideUrl(), List.copyOf(places)));
     }
 }
