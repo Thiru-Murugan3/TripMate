@@ -15,11 +15,11 @@ import { DestinationDiscoveryComponent } from './destination-discovery.component
     <section class="explore">
       <header class="hero"><span class="kicker">✦ Discover India</span><h1>Explore</h1><p class="lede">Search any city for its must-see sights, adventures and hidden gems, ranked for the way you travel.</p></header>
       <form class="search-form city-search" [class.mobile-filter-open]="mobileFiltersOpen" (ngSubmit)="discover()">
-        <label>City or area<input name="destination" [(ngModel)]="searchDestination" (ngModelChange)="cityChanged()" [disabled]="isSaving" maxlength="180" [placeholder]="destination || 'Enter a city or area'" required /></label>
-        <label class="trip-type-filter">Trip type<select name="tripType" [(ngModel)]="tripTypeFilter" (ngModelChange)="tripTypeChanged()" [disabled]="isSaving"><option *ngFor="let option of tripTypeOptions" [value]="option.value">{{ option.label }}</option></select></label>
+        <label class="city-field"><span class="lbl">City or area</span><input name="destination" [(ngModel)]="searchDestination" (ngModelChange)="cityChanged()" [disabled]="isSaving" maxlength="180" [placeholder]="destination || 'Enter a city or area'" required /></label>
+        <label class="trip-type-filter"><span class="lbl">Trip type</span><span class="material-symbols-outlined type-icon" aria-hidden="true">{{ tripTypeIcon() }}</span><select name="tripType" aria-label="Trip type" [attr.title]="'Trip type: ' + tripTypeLabel()" [(ngModel)]="tripTypeFilter" (ngModelChange)="tripTypeChanged()" [disabled]="isSaving"><option *ngFor="let option of tripTypeOptions" [value]="option.value">{{ option.label }}</option></select></label>
         <label class="advanced-filter">Category<select name="category" [(ngModel)]="category" (ngModelChange)="categoryChanged()" [disabled]="isSaving"><option value="ALL">All categories</option><option *ngFor="let value of exploreCategories" [value]="value">{{ formatCategory(value) }}</option></select></label>
-        <button class="phone-filter-button" type="button" (click)="mobileFiltersOpen=!mobileFiltersOpen" [attr.aria-expanded]="mobileFiltersOpen">{{mobileFiltersOpen ? 'Hide filters' : 'Filters'}}</button>
-        <button [disabled]="isLoading || isSaving || searchDestination.trim().length < 2">Search</button>
+        <button class="phone-filter-button" type="button" (click)="mobileFiltersOpen=!mobileFiltersOpen" [attr.aria-expanded]="mobileFiltersOpen" [attr.aria-label]="mobileFiltersOpen ? 'Hide filters' : 'Show filters'"><span class="material-symbols-outlined" aria-hidden="true">tune</span><span class="btn-text">{{mobileFiltersOpen ? 'Hide filters' : 'Filters'}}</span></button>
+        <button class="search-button" aria-label="Search" [disabled]="isLoading || isSaving || searchDestination.trim().length < 2"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="btn-text">Search</span></button>
       </form>
       <nav class="experience-tabs" aria-label="Experience type"><button *ngFor="let tab of exploreTabs" type="button" [class.active]="itemTypeFilter === tab.value" [attr.aria-pressed]="itemTypeFilter === tab.value" [disabled]="isSaving || isLoading" (click)="selectItemType(tab.value)">{{ tab.label }}</button></nav>
       <p *ngIf="isLoading" role="status">Finding places…</p>
@@ -147,6 +147,9 @@ export class CombinedPlacesComponent extends DestinationDiscoveryComponent {
   ] as const;
   categoryChanged():void { this.itemTypeFilter='ALL'; }
   /** Re-rank suggestions as soon as the trip type changes. */
+  private static readonly TRIP_TYPE_ICONS: Record<string, string> = { ALL: 'groups', FAMILY: 'family_restroom', FRIENDS: 'diversity_3', COUPLE: 'favorite', SOLO: 'person', ADVENTURE: 'hiking' };
+  tripTypeIcon():string { return CombinedPlacesComponent.TRIP_TYPE_ICONS[this.tripTypeFilter] ?? 'groups'; }
+  tripTypeLabel():string { return this.tripTypeOptions.find(o => o.value === this.tripTypeFilter)?.label ?? 'Any trip'; }
   tripTypeChanged():void { if(this.searchDestination.trim().length>=2 && !this.isSaving) this.discover(); }
   override discover(page=0):void {
     const query=this.searchDestination.trim();
