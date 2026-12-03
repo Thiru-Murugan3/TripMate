@@ -1,3 +1,4 @@
+import { PlacesMapComponent } from './places-map.component';
 import { currentPosition } from '../../core/utils/device-access';
 import { CommonModule } from '@angular/common';
 import {
@@ -39,7 +40,7 @@ import { TripService } from '../../core/services/trip.service';
 @Component({
   selector: 'app-destination-discovery',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IndiaCatalogueComponent, DestinationOverviewComponent],
+  imports: [CommonModule, FormsModule, RouterLink, IndiaCatalogueComponent, DestinationOverviewComponent, PlacesMapComponent],
   template: `
     <section class="discover-page">
       <div class="discover-hero">
@@ -214,6 +215,8 @@ import { TripService } from '../../core/services/trip.service';
           <h3>No matching places found</h3>
           <p>Try searching another category or clearing your filter text.</p>
         </div>
+
+        <app-places-map [places]="filteredPlaces"></app-places-map>
 
         <section *ngFor="let section of discoverySections; trackBy: trackSection" class="guide-section" [attr.aria-label]="section.title">
         <div class="section-heading"><h3>{{ section.title }}</h3><button type="button" (click)="selectItemType(section.type)">See all</button></div>
@@ -966,8 +969,9 @@ export class DestinationDiscoveryComponent implements OnInit, OnDestroy {
       }
     }
 
-    const remaining = this.selectedPlaces().filter((place): place is PlanningPlace & {latitude:number;longitude:number} => place.latitude != null && place.longitude != null);
-    const unmapped = this.selectedPlaces().filter(place => place.latitude == null || place.longitude == null);
+    const remaining = this.selectedPlaces().filter((place): place is PlanningPlace & {latitude:number;longitude:number} => place.latitude != null && place.longitude != null && !(place.distanceKm != null && place.distanceKm < 0));
+    // A place with no known location (distance -1) only carries the search centre; it must not be routed from there.
+    const unmapped = this.selectedPlaces().filter(place => place.latitude == null || place.longitude == null || (place.distanceKm != null && place.distanceKm < 0));
     const routeOrdered: PlanningPlace[] = [];
     let current = {
       latitude: Number(this.result?.latitude ?? remaining[0]?.latitude ?? 0),
@@ -1295,7 +1299,7 @@ export class DestinationDiscoveryComponent implements OnInit, OnDestroy {
     if (!unmapped && place.latitude != null && place.longitude != null) {
       return { latitude: place.latitude, longitude: place.longitude };
     }
-    const hint = (place.city || this.searchDestination || '').trim();
+    const hint = [place.city || this.searchDestination || '', (place as { state?: string }).state || ''].filter(Boolean).join(', ').trim();
     return hint ? { locationHint: hint } : {};
   }
 
