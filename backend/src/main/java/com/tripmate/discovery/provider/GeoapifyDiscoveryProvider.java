@@ -100,7 +100,7 @@ public class GeoapifyDiscoveryProvider implements DiscoveryProvider {
                     properties.path("wheelchair").asText(null), properties.path("contact").path("phone").asText(null),
                     website, null, null, "https://www.google.com/maps/dir/?api=1&destination=" + latitude + "," + longitude,
                     PriceStatus.UNKNOWN, PriceType.UNKNOWN, "INR", List.of(), name(),
-                    sourcePage(raw), checked, null, false, .75, rating, null, 0, null, null, false
+                    sourcePage(raw), checked, null, false, .75, rating, null, 0, null, null, false, List.of()
             ));
         }
         return new DiscoveryProviderResult(name(), "Places data © Geoapify and its data providers", places, warnings);

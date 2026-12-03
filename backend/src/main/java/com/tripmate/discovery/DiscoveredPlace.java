@@ -74,7 +74,9 @@ public record DiscoveredPlace(
         Integer popularityScore,
         Boolean familyFriendly,
         Boolean openNow,
-        boolean curated
+        boolean curated,
+        /** Trip types this place suits (ADVENTURE, FAMILY, FRIENDS, COUPLE), from the recommended list. */
+        List<String> tripTypes
 ) {
     public DiscoveredPlace {
         priceOptions = priceOptions == null ? List.of() : List.copyOf(priceOptions);
@@ -82,6 +84,7 @@ public record DiscoveredPlace(
         inclusions = inclusions == null ? List.of() : List.copyOf(inclusions);
         exclusions = exclusions == null ? List.of() : List.copyOf(exclusions);
         thingsToCarry = thingsToCarry == null ? List.of() : List.copyOf(thingsToCarry);
+        tripTypes = tripTypes == null ? List.of() : List.copyOf(tripTypes);
         currency = currency == null || currency.isBlank() ? "INR" : currency;
         priceStatus = priceStatus == null ? PriceStatus.UNKNOWN : priceStatus;
         priceType = priceType == null ? PriceType.UNKNOWN : priceType;
@@ -113,7 +116,7 @@ public record DiscoveredPlace(
                 null, suggestedVisitMinutes, null, null, null, null, null, null, List.of(), List.of(),
                 List.of(), null, null, website, null, null, mapUrl(latitude, longitude),
                 defaultPriceStatus(estimatedCostPerPerson), PriceType.UNKNOWN, "INR", List.of(),
-                "Legacy discovery data", website, null, null, false, 0.25, null, null, 0, null, null, false
+                "Legacy discovery data", website, null, null, false, 0.25, null, null, 0, null, null, false, List.of()
         );
     }
 

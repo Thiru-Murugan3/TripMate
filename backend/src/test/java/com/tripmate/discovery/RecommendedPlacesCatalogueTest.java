@@ -18,8 +18,20 @@ class RecommendedPlacesCatalogueTest {
         var rishikesh = catalogue.forDestination("Rishikesh", at("30.0869", "78.2676", "Rishikesh, Uttarakhand, India", "Rishikesh")).orElseThrow();
         assertEquals("Rishikesh", rishikesh.title());
         assertTrue(rishikesh.places().size() >= 20);
+        // Traveller picks from Instagram are added after the original list of at most 30.
+        assertTrue(rishikesh.places().stream().filter(p -> !p.fromInstagram()).count() <= 30);
         assertTrue(rishikesh.places().stream().anyMatch(p -> p.name().toLowerCase().contains("rafting")));
-        assertTrue(rishikesh.places().size() <= 30);
+    }
+
+    @Test void addsTravellerPicksFromInstagramWithTripTypes() {
+        // Coorg's picks join the existing Madikeri list instead of forming a second Coorg destination.
+        var madikeri = catalogue.forDestination("Madikeri", at("12.4167", "75.7333", "Madikeri, Karnataka, India", "Madikeri")).orElseThrow();
+        var picks = madikeri.places().stream().filter(RecommendedPlacesCatalogue.Place::fromInstagram).toList();
+        assertFalse(picks.isEmpty());
+        var falls = picks.stream().filter(p -> p.name().equals("Mallali Falls")).findFirst().orElseThrow();
+        assertTrue(falls.tripTypes().containsAll(java.util.List.of("ADVENTURE", "FAMILY", "FRIENDS", "COUPLE")));
+        // The original recommended places stay first.
+        assertFalse(madikeri.places().get(0).fromInstagram());
     }
 
     @Test void findsADestinationByWhatTheUserTypedEvenIfTheGeocoderNamesItDifferently() {

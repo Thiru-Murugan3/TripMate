@@ -87,6 +87,7 @@ public final class TripTypeAffinity {
         Rules rules = RULES.get(style);
         String name = name(place);
         int score = place.category() == null ? 0 : rules.categories().getOrDefault(place.category(), 0);
+        if (place.tripTypes() != null && place.tripTypes().contains(style.name())) score += 4;
         if (rules.likes().matcher(name).matches()) score += 3;
         if (rules.dislikes().matcher(name).matches()) score -= 3;
         return score;

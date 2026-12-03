@@ -1,3 +1,4 @@
+import { PlaceLocationPickerComponent } from './place-location-picker.component';
 import { Subscription } from 'rxjs';
 import { DayRouteMapComponent } from './day-route-map.component';
 import { currentPosition } from '../../../core/utils/device-access';
@@ -62,7 +63,7 @@ interface DayRoutePlan {
 @Component({
   selector: 'app-itinerary-planner',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, DayRouteMapComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DayRouteMapComponent, PlaceLocationPickerComponent],
   styleUrls: ['./itinerary-premium.scss'],
   template: `
     <section class="planner">
@@ -195,7 +196,9 @@ interface DayRoutePlan {
                   <ol *ngIf="road.available"><li *ngFor="let leg of road.legs;let i=index">{{plan.stops[i].name}} → {{plan.stops[i+1].name}}: {{leg.distanceKm | number:'1.0-1'}} km · {{leg.durationMinutes | number:'1.0-0'}} min</li></ol>
                 </div>
               </ng-container>
-              <div *ngIf="plan.unmappedItems.length" class="unmapped-stops"><strong>Location needed</strong><span *ngFor="let item of plan.unmappedItems">{{ item.title }}</span></div>
+              <div *ngIf="plan.unmappedItems.length" class="unmapped-stops"><strong>Location needed</strong><span *ngFor="let item of plan.unmappedItems" class="unmapped-row">{{ item.title }} <button *ngIf="canEdit && placeOf(item)" type="button" class="set-on-map" (click)="startPick(item)">Set on map</button></span></div>
+              <p *ngIf="pickError" class="route-distance-note" role="alert">{{ pickError }}</p>
+              <app-place-location-picker *ngIf="pickingItem" [placeName]="pickingItem.title" [centre]="pickCentre()" (located)="onPicked($event)" (cancelled)="pickingItem=null"></app-place-location-picker>
 
               <div *ngIf="plan.stops.length <= 1" class="day-route-empty">
                 Add mapped places to Day {{ plan.day.dayNumber }} to generate its route.
@@ -696,7 +699,7 @@ interface DayRoutePlan {
  .day-header, .activity-actions, .day-actions { flex-wrap:wrap; }
  .route-summary, .photo-route { max-width:100%; min-width:0; }
 }
-.day-focus{display:grid;gap:6px;max-width:440px;margin:12px 0}.day-focus select{min-height:44px;max-width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px}.road-summary{padding:12px;background:#effaf8;border-radius:10px;font-size:12px}.road-summary p{font-size:11px}.road-summary li{margin-bottom:8px}.numbered-stops{list-style:none;padding:0;display:grid;gap:10px;margin:12px 0}.numbered-stops li{display:flex;align-items:center;gap:10px;min-width:0}.numbered-stops b{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;color:white;background:#0f766e}.numbered-stops .stay b{background:#166534}.numbered-stops span{font-size:13px;overflow-wrap:anywhere}.numbered-stops small{display:block;font-size:11px;color:#64748b;margin-top:2px}.route-distance-note{font-size:11px;color:#64748b;margin:8px 0}.unmapped-stops{display:grid;gap:4px;font-size:12px;padding:10px;background:#fffbeb;border-radius:8px}.route-leg-link{display:block;overflow-wrap:anywhere;font-size:12px;padding:10px 0;min-height:44px;box-sizing:border-box}
+.day-focus{display:grid;gap:6px;max-width:440px;margin:12px 0}.day-focus select{min-height:44px;max-width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px}.road-summary{padding:12px;background:#effaf8;border-radius:10px;font-size:12px}.road-summary p{font-size:11px}.road-summary li{margin-bottom:8px}.numbered-stops{list-style:none;padding:0;display:grid;gap:10px;margin:12px 0}.numbered-stops li{display:flex;align-items:center;gap:10px;min-width:0}.numbered-stops b{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;color:white;background:#0f766e}.numbered-stops .stay b{background:#166534}.numbered-stops span{font-size:13px;overflow-wrap:anywhere}.numbered-stops small{display:block;font-size:11px;color:#64748b;margin-top:2px}.route-distance-note{font-size:11px;color:#64748b;margin:8px 0}.set-on-map{margin-left:8px;min-height:32px;padding:0 10px;border:1px solid #0f766e;border-radius:8px;background:#fff;color:#0f766e;font-weight:700;cursor:pointer}.unmapped-stops{display:grid;gap:4px;font-size:12px;padding:10px;background:#fffbeb;border-radius:8px}.route-leg-link{display:block;overflow-wrap:anywhere;font-size:12px;padding:10px 0;min-height:44px;box-sizing:border-box}
 `]
 })
 export class ItineraryPlannerComponent implements OnInit, OnChanges, OnDestroy {
@@ -749,6 +752,30 @@ export class ItineraryPlannerComponent implements OnInit, OnChanges, OnDestroy {
   jumpToDay(id:number):void { this.selectedPlanningDayId=id;this.mobileDayId=id; document.getElementById('itinerary-day-'+id)?.scrollIntoView({behavior:'smooth',block:'start'}); }
   itinerary: TripItinerary | null = null;
   places: Place[] = [];
+  pickingItem: ItineraryItem | null = null;
+  pickError = '';
+
+  /** The saved place behind an itinerary item, whether or not it has coordinates yet. */
+  placeOf(item: ItineraryItem): Place | undefined {
+    return item.placeId == null ? undefined : this.places.find((place) => place.id === item.placeId);
+  }
+  startPick(item: ItineraryItem): void { this.pickError = ''; this.pickingItem = item; }
+  /** Opens the picker near the trip's other mapped places, else wide over India. */
+  pickCentre(): { latitude: number; longitude: number } | null {
+    const near = this.mappedPlaces[0];
+    return near ? { latitude: Number(near.latitude), longitude: Number(near.longitude) } : null;
+  }
+  onPicked(at: { latitude: number; longitude: number }): void {
+    const item = this.pickingItem, place = item ? this.placeOf(item) : undefined;
+    if (!item || !place) { this.pickingItem = null; return; }
+    this.placeService.updatePlace(this.tripId, place.id, {
+      name: place.name, category: place.category, estimatedCost: place.estimatedCost, notes: place.notes,
+      latitude: at.latitude, longitude: at.longitude
+    }).subscribe({
+      next: (updated) => { this.places = this.places.map((entry) => entry.id === updated.id ? updated : entry); this.pickingItem = null; this.itineraryChanged.emit(); },
+      error: (err) => { this.pickError = err?.error?.message || 'Could not save this location. Try again.'; this.pickingItem = null; }
+    });
+  }
 
   isLoading = true;
   loadError = '';
