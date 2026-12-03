@@ -72,7 +72,7 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
                 .retrieve().body(JsonNode.class);
         if (response == null || !response.isArray()) return List.of();
         List<GeocodedDestination> results = new ArrayList<>();
-        for (JsonNode node : response) {
+        for (JsonNode node : cityBeforeSameNamedBoundary(response)) {
             BigDecimal lat = decimal(node.path("lat").asText(null));
             BigDecimal lon = decimal(node.path("lon").asText(null));
             if (!isDestinationArea(node.path("category").asText(node.path("class").asText()))) continue;
@@ -84,6 +84,33 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
                     "IN", name()));
         }
         return List.copyOf(results);
+    }
+
+    /**
+     * A whole region can share a city's name (the "Puducherry" Union Territory is centred in Karaikal, 113 km from the city).
+     * When a city, town or village has exactly the name of an earlier boundary result, the city is listed first.
+     */
+    private static List<JsonNode> cityBeforeSameNamedBoundary(JsonNode response) {
+        List<JsonNode> nodes = new ArrayList<>();
+        response.forEach(nodes::add);
+        for (int i = 0; i < nodes.size(); i++) {
+            JsonNode boundary = nodes.get(i);
+            if (!"boundary".equals(boundary.path("category").asText(boundary.path("class").asText()))) break;
+            String name = boundary.path("name").asText("");
+            if (name.isBlank()) break;
+            for (int j = i + 1; j < nodes.size(); j++) {
+                JsonNode other = nodes.get(j);
+                String kind = other.path("type").asText("");
+                if ("place".equals(other.path("category").asText(other.path("class").asText())) && name.equalsIgnoreCase(other.path("name").asText(""))
+                        && (kind.equals("city") || kind.equals("town") || kind.equals("village"))) {
+                    nodes.remove(j);
+                    nodes.add(0, other);
+                    return nodes;
+                }
+            }
+            break;
+        }
+        return nodes;
     }
 
     // Single-instance aggregate limit. A busy public endpoint falls back through the existing geocoder chain.

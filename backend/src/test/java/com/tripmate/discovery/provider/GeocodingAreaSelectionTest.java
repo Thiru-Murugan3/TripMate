@@ -19,6 +19,16 @@ class GeocodingAreaSelectionTest {
           """,MediaType.APPLICATION_JSON));
         assertEquals("Ooty",new NominatimGeocodingProvider(factory,"https://geo.example").geocode("Ooty").orElseThrow().city());server.verify();
     }
+    @Test void nominatimPrefersTheCityOverAWholeRegionWithTheSameName() {
+        var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();
+        var factory=mock(ProviderHttpClientFactory.class);when(factory.create(anyInt())).thenReturn(builder.build());
+        server.expect(queryParam("limit","8")).andRespond(withSuccess("""
+          [{"category":"boundary","type":"administrative","name":"Puducherry","lat":"10.9156","lon":"79.8069","display_name":"Puducherry, India","address":{"country_code":"in"}},
+           {"category":"place","type":"city","name":"Puducherry","lat":"11.9340","lon":"79.8306","display_name":"Puducherry, India","address":{"country_code":"in","city":"Puducherry"}}]
+          """,MediaType.APPLICATION_JSON));
+        var found=new NominatimGeocodingProvider(factory,"https://geo.example").geocode("Puducherry").orElseThrow();
+        assertEquals(11.934,found.latitude().doubleValue(),0.001);server.verify();
+    }
     @Test void photonAlsoSkipsBusinessCandidatesForDestinationSearch() {
         var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();
         var factory=mock(ProviderHttpClientFactory.class);when(factory.create(anyInt())).thenReturn(builder.build());

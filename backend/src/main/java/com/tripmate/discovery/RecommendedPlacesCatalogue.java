@@ -64,6 +64,22 @@ public class RecommendedPlacesCatalogue {
 
     static final double NEAREST_FALLBACK_KM = 15;
 
+    /** The catalogue's entry for a place of the same name in any of these cities (preferring one with a map location). */
+    public Optional<Place> lookup(String name, Collection<String> cityTitles) {
+        load();
+        Place found = null;
+        for (String city : cityTitles) {
+            Destination d = byName.get(WikivoyageGuideService.normalize(city));
+            if (d == null) continue;
+            for (Place p : d.places()) {
+                if (!sameName(p.name(), name, d.title())) continue;
+                if (p.mapped()) return Optional.of(p);
+                if (found == null) found = p;
+            }
+        }
+        return Optional.ofNullable(found);
+    }
+
     private List<String> candidates(GeocodedDestination destination) {
         List<String> names = new ArrayList<>();
         if (destination.city() != null && !destination.city().isBlank()) names.add(destination.city());

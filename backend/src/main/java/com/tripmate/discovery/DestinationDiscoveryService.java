@@ -65,6 +65,11 @@ public class DestinationDiscoveryService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setCatalogue(RecommendedPlacesCatalogue catalogue) { this.catalogue = catalogue; }
 
+    private DistrictFavourites favourites;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFavourites(DistrictFavourites favourites) { this.favourites = favourites; }
+
     /** Optional: when present, places a travel guide recommends rank first. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setGuides(WikivoyageGuideService guides) { this.guides = guides; }
@@ -200,11 +205,13 @@ public class DestinationDiscoveryService {
                 addProviderResult(outcome.value(),placeName,freeOnly,unique,usedProviders,warnings,attributions);
         }
         if (placeName.isBlank() && guides != null) boostGuideRecommendations(unique, destination);
+        if (placeName.isBlank() && favourites != null) applyFavourites(unique, query, destination, category);
         if (placeName.isBlank() && catalogue != null) applyRecommendedList(unique, query, destination, category);
         if (unique.isEmpty()) warnings.add("No source-backed listings were returned. Suttru did not generate placeholder activities.");
         warnings.add("Prices and opening hours may change. Confirm with the linked official provider before travelling.");
         if (unique.size() > maxResults) warnings.add("The configured " + maxResults + "-place search limit was reached. Narrow the category or radius for more focused results.");
-        List<DiscoveredPlace> places = unique.values().stream().sorted(Comparator.comparingInt(TouristPlacePriority::rank)
+        List<DiscoveredPlace> places = unique.values().stream().sorted(Comparator.comparing((DiscoveredPlace place) -> !isFavourite(place))
+                .thenComparingInt(TouristPlacePriority::rank)
                 .thenComparing(Comparator.comparingInt((DiscoveredPlace place) -> value(place.popularityScore())).reversed())
                 .thenComparingDouble(DiscoveredPlace::distanceKm)).limit(maxResults).toList();
         return new CachedSearch(Instant.now(), destination, places, List.copyOf(usedProviders),
@@ -286,6 +293,24 @@ public class DestinationDiscoveryService {
         }
     }
 
+    /** A source place this far from the traveller-listed place of the same name is a different place with that name. */
+    static final double MISPLACED_KM = 25;
+
+    /**
+     * A source can return a same-named place in another town (e.g. a war memorial 100 km away). When the favourite has a
+     * verified map location and the matched place sits far from it, the verified location (and its distance) wins.
+     */
+    private DiscoveredPlace relocateIfMisplaced(DiscoveredPlace place, DistrictFavourites.Favourite pick, GeocodedDestination destination) {
+        if (!pick.mapped() || destination == null || place.latitude() == null || place.longitude() == null) return place;
+        double apart = haversine(place.latitude().doubleValue(), place.longitude().doubleValue(), pick.latitude(), pick.longitude());
+        if (apart <= MISPLACED_KM) return place;
+        double distance = Math.round(haversine(destination.latitude().doubleValue(), destination.longitude().doubleValue(),
+                pick.latitude(), pick.longitude()) * 10) / 10.0;
+        return place.toBuilder().latitude(BigDecimal.valueOf(pick.latitude())).longitude(BigDecimal.valueOf(pick.longitude()))
+                .distanceKm(distance)
+                .mapUrl("https://www.google.com/maps/dir/?api=1&destination=" + pick.latitude() + "," + pick.longitude()).build();
+    }
+
     private static final java.util.regex.Pattern[] CATEGORY_WORDS = {
             java.util.regex.Pattern.compile(".*\\b(temple|mandir|ashram|ghat|aarti|gurudwara|gurdwara|dargah|mosque|masjid|monastery|math)\\b.*"),
             java.util.regex.Pattern.compile(".*\\b(church|cathedral|basilica)\\b.*"),
@@ -305,6 +330,80 @@ public class DestinationDiscoveryService {
         String n = name.toLowerCase(Locale.ROOT);
         for (int i = 0; i < CATEGORY_WORDS.length; i++) if (CATEGORY_WORDS[i].matcher(n).matches()) return CATEGORY_FOR[i];
         return DiscoveryCategory.ATTRACTION;
+    }
+
+    /** Popularity given to the district favourites; above everything else, with the most-mentioned place highest. */
+    static final int FAVOURITE_POPULARITY = 100_000;
+
+    static boolean isFavourite(DiscoveredPlace place) {
+        return place.popularityScore() != null && place.popularityScore() > FAVOURITE_POPULARITY - 5_000 && place.popularityScore() <= FAVOURITE_POPULARITY;
+    }
+
+    /**
+     * When the search is a district (e.g. Nilgiris) or one of its cities (e.g. Ooty) that travellers have listed places for,
+     * those places lead the results, most-mentioned first. Each is matched to a place a source already found, or added as a
+     * card (with the map location of the same place in Suttru's recommended list when it has one).
+     */
+    private void applyFavourites(Map<String, DiscoveredPlace> unique, String query, GeocodedDestination destination, DiscoveryCategory category) {
+        var all = favourites.forSearch(query, destination == null ? null : destination.state());
+        // A whole state lists thousands of places; only the most-mentioned ones can be shown anyway.
+        var picks = all.size() > maxResults ? all.subList(0, maxResults) : all;
+        Instant checked = Instant.now();
+        Set<String> claimed = new HashSet<>();
+        Map<String, Set<String>> wordsOf = new HashMap<>();
+        for (int i = 0; i < picks.size(); i++) {
+            var pick = picks.get(i);
+            int popularity = FAVOURITE_POPULARITY - i;
+            Set<String> pickWords = nameWords(pick.name());
+            String found = unique.entrySet().stream()
+                    .filter(e -> !claimed.contains(e.getKey()) && TouristPlacePriority.rank(e.getValue()) < 3
+                            // sameName is costly; a place that shares no word with the pick can never be the same place.
+                            && !Collections.disjoint(pickWords, wordsOf.computeIfAbsent(e.getKey(), k -> nameWords(e.getValue().name())))
+                            && RecommendedPlacesCatalogue.sameName(e.getValue().name(), pick.name(), pick.district()))
+                    .map(Map.Entry::getKey).findFirst().orElse(null);
+            if (found != null) {
+                claimed.add(found);
+                unique.put(found, relocateIfMisplaced(unique.get(found).toBuilder().popularityScore(popularity).build(), pick, destination));
+                continue;
+            }
+            var known = catalogue == null ? java.util.Optional.<RecommendedPlacesCatalogue.Place>empty() : catalogue.lookup(pick.name(), DistrictFavourites.cityNames(pick));
+            DiscoveryCategory itemCategory = guessCategory(pick.name());
+            if (category != null && !DiscoveryCategoryMatching.matches(category, itemCategory)) continue;
+            String id = "suttru-fav:" + Integer.toHexString((pick.district() + "|" + pick.name()).toLowerCase(Locale.ROOT).hashCode());
+            if (unique.containsKey(id)) continue;
+            // Suttru's reviewed list has the better location; otherwise the place's own OpenStreetMap location, if one was found.
+            boolean fromList = known.map(RecommendedPlacesCatalogue.Place::mapped).orElse(false);
+            boolean mapped = fromList || pick.mapped();
+            Double atLat = fromList ? known.get().latitude() : pick.latitude();
+            Double atLon = fromList ? known.get().longitude() : pick.longitude();
+            BigDecimal lat = mapped ? BigDecimal.valueOf(atLat) : destination.latitude();
+            BigDecimal lon = mapped ? BigDecimal.valueOf(atLon) : destination.longitude();
+            double distance = mapped ? Math.round(haversine(destination.latitude().doubleValue(), destination.longitude().doubleValue(),
+                    atLat, atLon) * 10) / 10.0 : UNMAPPED_DISTANCE;
+            String city = pick.cities().stream().filter(c -> !c.contains("various") && !c.contains("districts)")).findFirst().orElse(pick.district());
+            String lead = "Travellers' favourite in " + pick.district() + " (" + pick.mentions() + (pick.mentions() == 1 ? " mention)." : " mentions).");
+            String note = mapped ? lead : lead + " Exact location isn't mapped yet; search it in Maps before you go.";
+            unique.put(id, DiscoveredPlace.builder().externalId(id).name(pick.name())
+                    .category(itemCategory).latitude(lat).longitude(lon).distanceKm(distance)
+                    .itemType(DiscoveryItemType.PLACE).saveCategory(com.tripmate.place.PlaceCategory.ATTRACTION)
+                    .description(note).shortDescription(note).city(city).state(pick.state())
+                    .sourceName(!fromList && pick.mapped() ? "Suttru traveller favourites (map location © OpenStreetMap contributors)" : "Suttru traveller favourites")
+                    .tripTypes(known.map(RecommendedPlacesCatalogue.Place::tripTypes).orElse(java.util.List.of()))
+                    .sourceLastCheckedAt(checked).confidenceScore(.7).popularityScore(popularity)
+                    .priceStatus(PriceStatus.UNKNOWN).priceType(PriceType.UNKNOWN)
+                    .mapUrl(mapped ? "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon
+                            : "https://www.google.com/maps/search/?api=1&query="
+                            + java.net.URLEncoder.encode(pick.name() + ", " + city, java.nio.charset.StandardCharsets.UTF_8))
+                    .build());
+            claimed.add(id);
+        }
+    }
+
+    /** The lower-case words (3+ letters) of a place name, for a cheap "could these be the same place" test. */
+    private static Set<String> nameWords(String name) {
+        Set<String> words = new HashSet<>();
+        for (String w : name.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) if (w.length() >= 3) words.add(w);
+        return words;
     }
 
     static boolean inRecommendedList(DiscoveredPlace place) {
@@ -446,7 +545,9 @@ public class DestinationDiscoveryService {
             // The chosen trip type reorders within each relevance band, so suitable places lead.
             // Guide-recommended sights first, then relevance bands, the city's own places, then trip type.
             // Suttru's recommended list first (in list order), then guide-recommended sights, then the rest.
-            default -> Comparator.comparing((DiscoveredPlace place) -> !place.curated())
+            default -> Comparator.comparing((DiscoveredPlace place) -> !isFavourite(place))
+                    .thenComparing(Comparator.comparingInt((DiscoveredPlace place) -> isFavourite(place) ? value(place.popularityScore()) : 0).reversed())
+                    .thenComparing((DiscoveredPlace place) -> !place.curated())
                     .thenComparing((DiscoveredPlace place) -> !inRecommendedList(place))
                     .thenComparing(Comparator.comparingInt((DiscoveredPlace place) -> inRecommendedList(place) ? TripTypeAffinity.score(place, tripStyle) : 0).reversed())
                     .thenComparing(Comparator.comparingInt((DiscoveredPlace place) -> inRecommendedList(place) ? value(place.popularityScore()) : 0).reversed())
