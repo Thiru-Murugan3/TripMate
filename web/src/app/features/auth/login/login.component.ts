@@ -1,5 +1,7 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AuthMotionDirective } from '../motion/auth-motion.directive';
+import { AuthGlobeComponent } from '../motion/auth-globe.component';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -10,7 +12,7 @@ import {BackendReadinessService} from '../../../core/services/backend-readiness.
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [AuthGlobeComponent, AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss', '../auth-premium.scss']
 })
@@ -21,6 +23,7 @@ export class LoginComponent implements OnDestroy, OnInit {
   private request?:Subscription;
   private slowTimer?:ReturnType<typeof setTimeout>;
   slowLogin=false;
+  @ViewChild(AuthMotionDirective) private motion?: AuthMotionDirective;
   ngOnDestroy():void {this.request?.unsubscribe();this.warmup?.unsubscribe();clearTimeout(this.slowTimer);}
   cancelLogin():void {this.request?.unsubscribe();this.warmup?.unsubscribe();this.errorMessage='Sign-in cancelled. You can try again.';}
   private fb = inject(FormBuilder);
@@ -61,7 +64,10 @@ export class LoginComponent implements OnDestroy, OnInit {
 
     this.request=this.readiness.ready().pipe(switchMap(()=>this.authService.login(credentials)),finalize(()=>{this.isLoading=false;this.slowLogin=false;clearTimeout(this.slowTimer);})).subscribe({
       next: () => {
-        void this.router.navigateByUrl(this.returnUrl).then(ok=>{if(!ok)this.errorMessage='Unable to open your trips. Please try again.';}).catch(()=>this.errorMessage='Unable to open your trips. Please try again.');
+        const go=()=>void this.router.navigateByUrl(this.returnUrl).then(ok=>{if(!ok){this.errorMessage='Unable to open your trips. Please try again.';this.motion?.restore();}}).catch(()=>{this.errorMessage='Unable to open your trips. Please try again.';this.motion?.restore();});
+        // fade the card out first when the motion is running; never wait more than 400 ms and never skip the navigation
+        const motion=this.motion;
+        if(motion&&motion.active)void motion.leave().catch(() => {}).then(go);else go();
       },
       error: (err) => {
         this.isLoading = false;

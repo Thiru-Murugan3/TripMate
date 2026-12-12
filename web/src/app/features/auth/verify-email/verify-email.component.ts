@@ -1,5 +1,6 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AuthMotionDirective } from '../motion/auth-motion.directive';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -10,9 +11,9 @@ import { ApiErrorResponse } from '../../../core/models/auth.model';
 @Component({
   selector: 'app-verify-email',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [AuthMotionDirective, CommonModule, FormsModule, RouterLink],
   template: `
-    <main class="verify-page">
+    <main class="verify-page" appAuthMotion>
       <div class="glow-sphere glow-sphere-1" aria-hidden="true"></div>
       <div class="glow-sphere glow-sphere-2" aria-hidden="true"></div>
 
