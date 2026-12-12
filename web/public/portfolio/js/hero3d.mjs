@@ -29,6 +29,12 @@ export function detectEnv(win = window) {
   };
 }
 
+/** An even spread of at most `max` points (phones draw fewer dots). Returns a new array. */
+export function thinPoints(points, max) {
+  if (points.length <= max) return points.slice();
+  return Array.from({ length: max }, (_, i) => points[Math.floor(i * points.length / max)]);
+}
+
 /** x,y,z triples for the dots (z is a small fixed jitter so the cloud has depth) and one sampled curve per route leg. */
 export function buildPositions(points, cities) {
   const dots = new Float32Array(points.length * 3);

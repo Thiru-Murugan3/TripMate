@@ -20,22 +20,16 @@ export function initMotion({ gsap, ScrollTrigger, root, reduced, fine }) {
     if (hero.length) track(gsap.from(hero, { y: 28, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.08, delay: 0.1, clearProps: 'opacity,transform' }));
 
     // every content block fades up as it scrolls into view (the journey has its own motion below)
-    all('section .wrap > *:not(.steps):not(.photos)').forEach((el) => {
+    all('section .wrap > *:not(.steps):not(.photos), .reveal').forEach((el) => {
       track(gsap.from(el, { y: 36, opacity: 0, duration: 0.7, ease: 'power2.out', scrollTrigger: scrollIn(el), clearProps: 'opacity,transform' }));
     });
 
-    // journey: steps arrive one by one, photos drift at different speeds, the route line draws with the scroll
+    // journey: steps arrive one by one and photos drift at different speeds (the route line is drawn by the page's CSS)
     all('.steps li').forEach((li) => {
       track(gsap.from(li, { x: -24, opacity: 0, duration: 0.6, ease: 'power2.out', scrollTrigger: scrollIn(li, { start: 'top 90%' }), clearProps: 'opacity,transform' }));
     });
     all('.photos figure').forEach((fig, i) => {
-      track(gsap.to(fig, { yPercent: -6 - i * 3, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } }));
-    });
-    all('.steps-line path').forEach((path) => {
-      const len = path.getTotalLength ? path.getTotalLength() : 0;
-      if (!len) return;
-      path.style.strokeDasharray = String(len);
-      track(gsap.fromTo(path, { strokeDashoffset: len }, { strokeDashoffset: 0, ease: 'none', scrollTrigger: { trigger: path, start: 'top 80%', end: 'bottom 30%', scrub: true } }));
+      track(gsap.to(fig, { '--py': `${-18 - i * 10}px`, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } }));
     });
 
     // primary buttons lean toward the pointer (mouse only)

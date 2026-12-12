@@ -74,3 +74,15 @@ test('startHero3d falls back when WebGL cannot start', () => {
   assert.equal(fails, 1);
   assert.doesNotThrow(() => handle.stop());
 });
+
+test('thinPoints keeps an even spread of at most max points and never mutates its input', async () => {
+  const { thinPoints } = await import('../public/portfolio/js/hero3d.mjs');
+  const pts = Array.from({ length: 2000 }, (_, i) => [i, i]);
+  const out = thinPoints(pts, 900);
+  assert.equal(out.length, 900);
+  assert.equal(out[0][0], 0);
+  assert.ok(out[899][0] > 1900, 'last point comes from the end of the list');
+  assert.equal(pts.length, 2000);
+  assert.equal(thinPoints(pts, 5000).length, 2000);
+  assert.deepEqual(thinPoints([], 10), []);
+});

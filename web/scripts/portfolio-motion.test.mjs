@@ -68,15 +68,6 @@ test('journey steps and photos are revealed on scroll', () => {
   assert.equal(s.calls.filter((c) => photos.includes(c[1]) && c[2].scrollTrigger && c[2].scrollTrigger.scrub).length, 3);
 });
 
-test('the route line draws as the journey scrolls when the page has one', () => {
-  const path = { ...fakeEl(), getTotalLength: () => 480, style: {} };
-  const s = setup({ '.steps-line path': [path] });
-  initMotion(s.deps);
-  const draw = s.calls.find((c) => c[1] === path);
-  assert.ok(draw && draw[3].scrollTrigger.scrub);
-  assert.equal(path.style.strokeDasharray, '480');
-});
-
 test('magnetic buttons only on pointer-fine devices, and killAll removes their listeners', () => {
   const btn = fakeEl();
   const fine = setup({ '.btn-primary': [btn] });
