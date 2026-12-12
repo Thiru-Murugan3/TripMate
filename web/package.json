@@ -20,7 +20,8 @@
     "test:native": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/core/utils/native-files.spec.ts --include=src/app/shared/components/device-permissions/*.spec.ts --include=src/app/features/trips/document-manager/document-camera.component.spec.ts",
     "test:mobile-layout": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/shared/components/navbar/navbar.component.spec.ts --include=src/app/shared/testing/mobile-app.spec.ts --include=src/app/shared/testing/mobile-ui.spec.ts --include=src/app/features/trips/itinerary-planner/*.spec.ts",
     "portfolio:vendor": "node scripts/vendor-portfolio.mjs",
-    "portfolio:points": "node scripts/build-portfolio-points.mjs"
+    "portfolio:points": "node scripts/build-portfolio-points.mjs",
+    "portfolio:images": "node scripts/compress-portfolio-images.mjs"
   },
   "private": true,
   "dependencies": {
@@ -51,6 +52,7 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "sharp": "^0.35.6",
     "typescript": "~5.7.2"
   }
 }
