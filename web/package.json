@@ -21,7 +21,8 @@
     "test:mobile-layout": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/shared/components/navbar/navbar.component.spec.ts --include=src/app/shared/testing/mobile-app.spec.ts --include=src/app/shared/testing/mobile-ui.spec.ts --include=src/app/features/trips/itinerary-planner/*.spec.ts",
     "portfolio:vendor": "node scripts/vendor-portfolio.mjs",
     "portfolio:points": "node scripts/build-portfolio-points.mjs",
-    "portfolio:images": "node scripts/compress-portfolio-images.mjs"
+    "portfolio:images": "node scripts/compress-portfolio-images.mjs",
+    "portfolio:about": "node scripts/build-about-bundle.mjs"
   },
   "private": true,
   "dependencies": {
