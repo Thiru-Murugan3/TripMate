@@ -13,6 +13,37 @@ $log = Join-Path $logDir ("daily-{0}.log" -f (Get-Date -Format 'yyyy-MM-dd'))
 
 function Write-Log([string]$m) { ("{0}  {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) | Add-Content -Path $log -Encoding utf8 }
 
+# Commit only the finished data file on a fresh branch cut from origin/development, in a temporary worktree so the
+# working copy (and any unfinished work in it) is never touched; push it, open a PR into development (Render deploys
+# from there) and ask GitHub to merge it as soon as its checks pass.
+function Publish-Results {
+  $repo = Split-Path -Parent $backend
+  $git = (Get-Command git -ErrorAction Stop).Source
+  $gh  = (Get-Command gh  -ErrorAction Stop).Source
+  $rel = 'backend/src/main/resources/discovery/district-favourites-geo.tsv'
+  $branch = 'data/geocode-' + (Get-Date -Format 'yyyyMMdd')
+  $wt = Join-Path ([IO.Path]::GetTempPath()) ('tripmate-geo-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+  & $git -C $repo fetch -q origin development
+  & $git -C $repo worktree add -q -b $branch $wt origin/development
+  if ($LASTEXITCODE -ne 0) { throw "could not create worktree" }
+  try {
+    Copy-Item $geo (Join-Path $wt $rel) -Force
+    & $git -C $wt add $rel
+    & $git -C $wt diff --cached --quiet
+    if ($LASTEXITCODE -eq 0) { Write-Log "publish: data file identical to development, nothing to commit"; return }
+    & $git -C $wt commit -q -m "chore(discovery): upgrade approximate map pins with exact Geoapify positions`n`nFinal batch of the daily geocoding run (backend/scripts/geocode).`n`nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+    if ($LASTEXITCODE -ne 0) { throw "commit failed" }
+    & $git -C $wt push -q -u origin $branch
+    if ($LASTEXITCODE -ne 0) { throw "push failed" }
+    $body = "Final batch of the daily geocoding run: approximate map pins upgraded to exact positions found with Geoapify (OpenStreetMap data, ODbL).`n`nOnly district-favourites-geo.tsv changes.`n`n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    $url = & $gh pr create --repo (& $gh repo view --json nameWithOwner -q .nameWithOwner) --base development --head $branch --title 'Upgrade approximate map pins with exact positions' --body $body
+    Write-Log "publish: opened $url"
+    & $gh pr merge $url --auto --merge 2>&1 | ForEach-Object { Write-Log ("publish: " + $_) }
+  } finally {
+    & $git -C $repo worktree remove --force $wt 2>$null
+  }
+}
+
 try {
   $envFile = Join-Path $backend '.env'
   if (-not (Test-Path $envFile)) { throw "backend\.env not found" }
@@ -30,7 +61,8 @@ try {
   $out.TrimEnd().Split("`n") | ForEach-Object { Write-Log $_.TrimEnd() }
 
   if ($out -match 'REMAINING\s+0\b') {
-    Write-Log "nothing left to try - disabling scheduled task $taskName"
+    Write-Log "nothing left to try - publishing the results, then disabling scheduled task $taskName"
+    try { Publish-Results } catch { Write-Log ("publish failed (the data file is still updated locally): " + $_.Exception.Message) }
     Disable-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue | Out-Null
   }
   Write-Log "done"
