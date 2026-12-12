@@ -301,7 +301,7 @@ public class DestinationDiscoveryService {
      * verified map location and the matched place sits far from it, the verified location (and its distance) wins.
      */
     private DiscoveredPlace relocateIfMisplaced(DiscoveredPlace place, DistrictFavourites.Favourite pick, GeocodedDestination destination) {
-        if (!pick.mapped() || destination == null || place.latitude() == null || place.longitude() == null) return place;
+        if (!pick.mapped() || pick.approximate() || destination == null || place.latitude() == null || place.longitude() == null) return place;
         double apart = haversine(place.latitude().doubleValue(), place.longitude().doubleValue(), pick.latitude(), pick.longitude());
         if (apart <= MISPLACED_KM) return place;
         double distance = Math.round(haversine(destination.latitude().doubleValue(), destination.longitude().doubleValue(),
@@ -382,7 +382,10 @@ public class DestinationDiscoveryService {
                     atLat, atLon) * 10) / 10.0 : UNMAPPED_DISTANCE;
             String city = pick.cities().stream().filter(c -> !c.contains("various") && !c.contains("districts)")).findFirst().orElse(pick.district());
             String lead = "Travellers' favourite in " + pick.district() + " (" + pick.mentions() + (pick.mentions() == 1 ? " mention)." : " mentions).");
-            String note = mapped ? lead : lead + " Exact location isn't mapped yet; search it in Maps before you go.";
+            // An area-level position (nearest town or district hub) puts the place on the map but is not its exact spot.
+            boolean area = !fromList && pick.approximate();
+            String note = area ? lead + " Shown at the nearest town; its exact spot isn't pinned, so search it in Maps before you go."
+                    : mapped ? lead : lead + " Exact location isn't mapped yet; search it in Maps before you go.";
             unique.put(id, DiscoveredPlace.builder().externalId(id).name(pick.name())
                     .category(itemCategory).latitude(lat).longitude(lon).distanceKm(distance)
                     .itemType(DiscoveryItemType.PLACE).saveCategory(com.tripmate.place.PlaceCategory.ATTRACTION)
@@ -391,7 +394,7 @@ public class DestinationDiscoveryService {
                     .tripTypes(known.map(RecommendedPlacesCatalogue.Place::tripTypes).orElse(java.util.List.of()))
                     .sourceLastCheckedAt(checked).confidenceScore(.7).popularityScore(popularity)
                     .priceStatus(PriceStatus.UNKNOWN).priceType(PriceType.UNKNOWN)
-                    .mapUrl(mapped ? "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon
+                    .mapUrl(mapped && !area ? "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon
                             : "https://www.google.com/maps/search/?api=1&query="
                             + java.net.URLEncoder.encode(pick.name() + ", " + city, java.nio.charset.StandardCharsets.UTF_8))
                     .build());

@@ -1434,6 +1434,18 @@ export class DashboardComponent implements OnInit {
   }
 
   openCreateModal(): void {
+    // Dates are required; prefill a sensible default so prefilled flows (popular
+    // destinations, quick plan, search) can be submitted straight away.
+    const { startDate, endDate } = this.createTripForm.value;
+    if (!startDate || !endDate) {
+      const iso = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const start = new Date();
+      start.setDate(start.getDate() + 14);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 3);
+      this.createTripForm.patchValue({ startDate: startDate || iso(start), endDate: endDate || iso(end) });
+    }
     this.showCreateModal = true;
     this.modalError = '';
   }
