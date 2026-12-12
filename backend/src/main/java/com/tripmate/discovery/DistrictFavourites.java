@@ -19,13 +19,17 @@ import java.util.*;
 @Slf4j
 public class DistrictFavourites {
     static final String RESOURCE = "discovery/district-favourites.tsv";
-    /** Optional map locations (state, district, place, latitude, longitude, OSM id), © OpenStreetMap contributors (ODbL). */
+    /** Optional map locations (state, district, place, latitude, longitude, OSM id or est-H/est-M/est-A), © OpenStreetMap contributors (ODbL). */
     static final String GEO_RESOURCE = "discovery/district-favourites-geo.tsv";
 
     public record Favourite(String state, String district, String name, String localName, int mentions, List<String> cities,
-                            Double latitude, Double longitude) {
+                            Double latitude, Double longitude, boolean approximate) {
         public Favourite(String state, String district, String name, String localName, int mentions, List<String> cities) {
-            this(state, district, name, localName, mentions, cities, null, null);
+            this(state, district, name, localName, mentions, cities, null, null, false);
+        }
+        public Favourite(String state, String district, String name, String localName, int mentions, List<String> cities,
+                         Double latitude, Double longitude) {
+            this(state, district, name, localName, mentions, cities, latitude, longitude, false);
         }
         public boolean mapped() { return latitude != null && longitude != null; }
         /** Kept for callers that only need the Tamil/Hindi/... name. */
@@ -125,7 +129,7 @@ public class DistrictFavourites {
                         List<String> cities = Arrays.stream(c[5].split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
                         double[] at = geo.get(geoKey(c[0].trim(), c[1].trim(), c[2].trim()));
                         all.add(new Favourite(c[0].trim(), c[1].trim(), c[2].trim(), c[3].trim(), mentions, cities,
-                                at == null ? null : at[0], at == null ? null : at[1]));
+                                at == null ? null : at[0], at == null ? null : at[1], at != null && at.length > 2 && at[2] > 0));
                     }
                 } catch (Exception ex) {
                     log.warn("District favourites {} unavailable: {}", RESOURCE, ex.getClass().getSimpleName());
@@ -160,7 +164,9 @@ public class DistrictFavourites {
                 if (line.isBlank() || line.startsWith("#")) continue;
                 String[] c = line.split("	", -1);
                 if (c.length < 5) continue;
-                try { geo.put(geoKey(c[0].trim(), c[1].trim(), c[2].trim()), new double[]{Double.parseDouble(c[3]), Double.parseDouble(c[4])}); }
+                // A sixth column of est-A marks an area-level position (nearest town or district hub), not the place itself.
+                boolean area = c.length > 5 && "est-A".equals(c[5].trim());
+                try { geo.put(geoKey(c[0].trim(), c[1].trim(), c[2].trim()), new double[]{Double.parseDouble(c[3]), Double.parseDouble(c[4]), area ? 1 : 0}); }
                 catch (NumberFormatException ignored) { /* skip a bad row */ }
             }
         } catch (Exception ex) {

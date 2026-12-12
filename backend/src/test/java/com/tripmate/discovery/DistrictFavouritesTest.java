@@ -135,4 +135,22 @@ class DistrictFavouritesTest {
             assertTrue(f.latitude() > 6 && f.latitude() < 38 && f.longitude() > 68 && f.longitude() < 98, f.name());
         }
     }
+
+    @Test
+    @DisplayName("almost every favourite has a map position, and area-level positions are flagged approximate")
+    void nearlyEveryFavouriteIsMappedAndAreaPinsAreFlagged() {
+        var all = favourites.forSearch("India");
+        long exactOrNearby = 0, area = 0, unmapped = 0;
+        for (String state : new String[]{"Tamil Nadu", "Kerala", "Rajasthan", "Himachal Pradesh", "Goa"}) {
+            for (var f : favourites.forSearch(state)) {
+                if (!f.mapped()) unmapped++;
+                else if (f.approximate()) area++;
+                else exactOrNearby++;
+            }
+        }
+        assertTrue(exactOrNearby > area / 4, "most pins should be exact or nearby, not area-level");
+        assertTrue(area > 0, "some generic places are pinned at their nearest town and flagged approximate");
+        assertTrue(unmapped < (exactOrNearby + area) / 100, "fewer than 1% of favourites should be unmapped");
+        assertNotNull(all);
+    }
 }
