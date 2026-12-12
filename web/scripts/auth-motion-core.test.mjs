@@ -176,3 +176,20 @@ test('leave resolves within maxMs even if the tween never completes, at once wit
   await core.leave(done, root, 5000);
   assert.ok(Date.now() - t1 < 200, 'resolves on completion, not on the timeout');
 });
+
+test('the card selector covers all five screens (login/reset .auth-card, register, verify, forgot shell)', () => {
+  for (const s of ['.auth-card', '.register-card', '.verify-card', '.page-shell > :not(.brand)']) assert.ok(core.CARD_SELECTOR.includes(s), s);
+});
+
+test('watchAlerts does not shake for a success alert', () => {
+  const g = fakeGsap();
+  const card = {};
+  const root = fakeRoot({ [core.CARD_SELECTOR]: [card] });
+  let observer;
+  class FakeMO { constructor(cb) { observer = this; this.cb = cb; } observe() {} disconnect() {} }
+  core.watchAlerts(g, root, FakeMO);
+  // like the real DOM: the success alert matches [role="alert"] but not the error-only selector
+  const success = { nodeType: 1, matches: (s) => s === '[role="alert"]', querySelector: () => null, closest: () => card };
+  observer.cb([{ addedNodes: [success] }]);
+  assert.equal(g.calls.length, 0);
+});

@@ -11,8 +11,10 @@ export type LatLon = [number, number];
 export interface GlobeData { geo: LatLon[]; cities: Record<string, LatLon> }
 
 /** The form card of each screen (login, register, and the shell-based forgot/reset/verify screens). */
-export const CARD_SELECTOR = '.auth-card, .register-card, .page-shell > :not(.brand)';
-const CARD_ANCESTOR = '.auth-card, .register-card, .page-shell > :not(.brand)';
+export const CARD_SELECTOR = '.auth-card, .register-card, .verify-card, .page-shell > :not(.brand)';
+const CARD_ANCESTOR = CARD_SELECTOR;
+/** Error alerts only: a success message in the same role must not shake the card. */
+const ERROR_ALERT = '[role="alert"]:not(.alert--success):not(.alert-success)';
 const ROUTE = ['Delhi', 'Jaipur', 'Mumbai', 'Goa', 'Kochi', 'Chennai'];
 const ARC_STEPS = 32;
 
@@ -132,7 +134,7 @@ export function watchAlerts(gsap: GsapLike, root: ParentNode, MutationObserverCt
     for (const r of records) {
       for (const n of Array.from(r.addedNodes) as Element[]) {
         if (!n || n.nodeType !== 1) continue;
-        const isAlert = (n.matches && n.matches('[role="alert"]')) || (n.querySelector && n.querySelector('[role="alert"]'));
+        const isAlert = (n.matches && n.matches(ERROR_ALERT)) || (n.querySelector && n.querySelector(ERROR_ALERT));
         if (!isAlert) continue;
         const card = (n.closest && n.closest(CARD_ANCESTOR)) || root.querySelector(CARD_SELECTOR);
         if (card) gsap.to(card, { x: [-8, 8, -5, 5, 0], duration: 0.4, ease: 'power1.inOut', overwrite: 'auto' } as Record<string, unknown>);

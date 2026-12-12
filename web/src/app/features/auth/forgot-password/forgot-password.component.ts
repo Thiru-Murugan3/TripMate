@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AuthMotionDirective } from '../motion/auth-motion.directive';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -7,9 +8,9 @@ import { AuthService } from '../../../core/services/auth.service';
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
   template: `
-    <main class="forgot-page">
+    <main class="forgot-page" appAuthMotion>
       <div class="glow glow--one" aria-hidden="true"></div>
       <div class="glow glow--two" aria-hidden="true"></div>
 

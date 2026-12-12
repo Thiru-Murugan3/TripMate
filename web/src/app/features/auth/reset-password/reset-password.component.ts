@@ -1,5 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { AuthMotionDirective } from '../motion/auth-motion.directive';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -7,9 +8,9 @@ import { AuthService } from '../../../core/services/auth.service';
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
   template: `
-    <div class="auth-container">
+    <div class="auth-container" appAuthMotion>
       <div class="auth-card card glass-panel">
         <div class="auth-header">
           <div class="brand-badge">
@@ -19,7 +20,7 @@ import { AuthService } from '../../../core/services/auth.service';
           <p class="subtitle">Enter your new password below</p>
         </div>
 
-        <div *ngIf="errorMessage" class="alert alert-danger">
+        <div *ngIf="errorMessage" class="alert alert-danger" role="alert">
           <span class="material-symbols-outlined">error</span>
           {{ errorMessage }}
         </div>
