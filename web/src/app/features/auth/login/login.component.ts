@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AuthMotionDirective } from '../motion/auth-motion.directive';
+import { AuthGlobeComponent } from '../motion/auth-globe.component';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -11,7 +12,7 @@ import {BackendReadinessService} from '../../../core/services/backend-readiness.
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [AuthGlobeComponent, AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss', '../auth-premium.scss']
 })

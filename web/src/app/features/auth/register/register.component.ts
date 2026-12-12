@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AuthMotionDirective } from '../motion/auth-motion.directive';
+import { AuthGlobeComponent } from '../motion/auth-globe.component';
 import {
   AbstractControl,
   FormBuilder,
@@ -23,7 +24,7 @@ interface ApiErrorResponse {
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [AuthGlobeComponent, AuthMotionDirective, CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './register.component.html',
   styleUrls: ['./register.component.scss', '../auth-premium.scss']
 })
