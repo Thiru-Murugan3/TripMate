@@ -18,7 +18,10 @@
     "test:flights": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/features/trips/flight-alerts/flight-alerts.component.spec.ts",
     "test:india-catalogue": "node --test scripts/india-catalogue.test.mjs && ng test --watch=false --browsers=ChromeHeadless --include=src/app/features/india-catalogue/*.spec.ts",
     "test:native": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/core/utils/native-files.spec.ts --include=src/app/shared/components/device-permissions/*.spec.ts --include=src/app/features/trips/document-manager/document-camera.component.spec.ts",
-    "test:mobile-layout": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/shared/components/navbar/navbar.component.spec.ts --include=src/app/shared/testing/mobile-app.spec.ts --include=src/app/shared/testing/mobile-ui.spec.ts --include=src/app/features/trips/itinerary-planner/*.spec.ts"
+    "test:mobile-layout": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/shared/components/navbar/navbar.component.spec.ts --include=src/app/shared/testing/mobile-app.spec.ts --include=src/app/shared/testing/mobile-ui.spec.ts --include=src/app/features/trips/itinerary-planner/*.spec.ts",
+    "portfolio:vendor": "node scripts/vendor-portfolio.mjs",
+    "portfolio:points": "node scripts/build-portfolio-points.mjs",
+    "portfolio:images": "node scripts/compress-portfolio-images.mjs"
   },
   "private": true,
   "dependencies": {
@@ -29,8 +32,10 @@
     "@angular/platform-browser": "^19.2.0",
     "@angular/platform-browser-dynamic": "^19.2.0",
     "@angular/router": "^19.2.0",
+    "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "rxjs": "~7.8.0",
+    "three": "^0.187.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
   },
@@ -40,12 +45,14 @@
     "@angular/compiler-cli": "^19.2.0",
     "@types/jasmine": "~5.1.0",
     "@types/leaflet": "^1.9.16",
+    "@types/three": "^0.187.0",
     "jasmine-core": "~5.6.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "sharp": "^0.35.6",
     "typescript": "~5.7.2"
   }
 }

@@ -38,7 +38,17 @@ function Publish-Results {
     $body = "Final batch of the daily geocoding run: approximate map pins upgraded to exact positions found with Geoapify (OpenStreetMap data, ODbL).`n`nOnly district-favourites-geo.tsv changes.`n`n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
     $url = & $gh pr create --repo (& $gh repo view --json nameWithOwner -q .nameWithOwner) --base development --head $branch --title 'Upgrade approximate map pins with exact positions' --body $body
     Write-Log "publish: opened $url"
-    & $gh pr merge $url --auto --merge 2>&1 | ForEach-Object { Write-Log ("publish: " + $_) }
+    # Auto-merge is not enabled on this repository, so wait for the checks here and merge only if they all pass.
+    Write-Log "publish: waiting for checks"
+    Start-Sleep -Seconds 90   # let GitHub register the checks before watching them
+    & $gh pr checks $url --watch --interval 30 2>&1 | Out-Null
+    $checksOk = ($LASTEXITCODE -eq 0)
+    if ($checksOk) {
+      & $gh pr merge $url --merge 2>&1 | ForEach-Object { Write-Log ("publish: " + $_) }
+      Write-Log "publish: merged into development (Render deploys from there)"
+    } else {
+      Write-Log "publish: checks did not pass - left the pull request open for review: $url"
+    }
   } finally {
     & $git -C $repo worktree remove --force $wt 2>$null
   }
