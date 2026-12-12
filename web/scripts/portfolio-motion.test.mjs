@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initMotion } from '../public/portfolio/js/motion.mjs';
+import { initMotion, CONTENT_SELECTOR } from '../public/portfolio/js/motion.mjs';
 
 function fakeEl() {
   const listeners = [];
@@ -48,16 +48,13 @@ test('missing libraries: nothing is hidden and nothing throws', () => {
   }
 });
 
-test('motion on: registers ScrollTrigger, adds motion-ready and staggers the hero text', () => {
-  const kids = [fakeEl(), fakeEl(), fakeEl()];
+test('motion on: registers ScrollTrigger and adds motion-ready; the hero text is left to the page CSS', () => {
+  const kids = [fakeEl(), fakeEl()];
   const s = setup({ '.hero-inner > *': kids });
   initMotion(s.deps);
   assert.deepEqual(s.calls[0], ['registerPlugin', s.ScrollTrigger]);
   assert.deepEqual(s.classes, ['motion-ready']);
-  const hero = s.calls.find((c) => Array.isArray(c[1]) && c[1].length === kids.length && c[1].every((k, i) => k === kids[i]));
-  assert.ok(hero, 'hero children are animated');
-  assert.equal(hero[0], 'from');
-  assert.equal(hero[2].stagger, 0.08);
+  assert.equal(s.calls.some((c) => Array.isArray(c[1]) && c[1].includes(kids[0])), false, 'hero must not be hidden and replayed by GSAP');
 });
 
 test('journey steps and photos are revealed on scroll', () => {
@@ -102,4 +99,19 @@ test('an empty page does not throw, and killAll kills every tween it made', () =
   m.killAll();
   assert.equal(s.kills.filter((k) => k !== 'st').length, made);
   assert.doesNotThrow(() => initMotion(setup().deps));
+});
+
+test('content blocks already on screen are not hidden and replayed; ones below the fold are revealed', () => {
+  const visible = { ...fakeEl(), getBoundingClientRect: () => ({ top: 100, left: 0, width: 10, height: 10 }) };
+  const below = { ...fakeEl(), getBoundingClientRect: () => ({ top: 3000, left: 0, width: 10, height: 10 }) };
+  const s = setup({ [CONTENT_SELECTOR]: [visible, below] });
+  initMotion(s.deps);
+  assert.equal(s.calls.some((c) => c[1] === visible), false);
+  assert.ok(s.calls.some((c) => c[1] === below && c[2].scrollTrigger));
+});
+
+test('the content selector covers sections that are themselves .wrap as well as nested .wrap', () => {
+  assert.ok(CONTENT_SELECTOR.includes('section.wrap > *'));
+  assert.ok(CONTENT_SELECTOR.includes('section .wrap > *'));
+  assert.ok(CONTENT_SELECTOR.includes('.reveal'));
 });

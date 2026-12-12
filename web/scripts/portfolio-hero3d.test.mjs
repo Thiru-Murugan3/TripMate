@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRun3d, pointBudget, buildPositions, detectEnv, startHero3d } from '../public/portfolio/js/hero3d.mjs';
+import { HERO_PALETTE, shouldRun3d, pointBudget, buildPositions, detectEnv, startHero3d } from '../public/portfolio/js/hero3d.mjs';
 
 const ok = { reducedMotion: false, hasWebGL: true, saveData: false, cores: 8, width: 1280 };
 
@@ -85,4 +85,10 @@ test('thinPoints keeps an even spread of at most max points and never mutates it
   assert.equal(pts.length, 2000);
   assert.equal(thinPoints(pts, 5000).length, 2000);
   assert.deepEqual(thinPoints([], 10), []);
+});
+
+test('the hero is dark in light and dark mode, so the palette is saffron dots and pale route lines', () => {
+  const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; };
+  assert.ok(lum(HERO_PALETTE.line) > 0.6, 'route lines must read on the dark hero');
+  assert.ok(lum(HERO_PALETTE.dots) > 0.4);
 });

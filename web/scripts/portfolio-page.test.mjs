@@ -26,7 +26,6 @@ test('hero has a 3D container behind the text and keeps the photo as the fallbac
 });
 
 test('the CSS animations GSAP takes over are switched off only when motion is on', () => {
-  assert.match(html, /\.motion-ready \.hero-inner > \*[^{]*\{[^}]*animation:\s*none/);
   assert.match(html, /\.motion-ready \.reveal[^{]*\{[^}]*animation:\s*none/);
   assert.match(html, /\.motion-ready \.photo[^{]*\{[^}]*animation:\s*none/);
 });
@@ -48,4 +47,9 @@ test('the six journey steps are unchanged', () => {
     '<strong>Split the spending</strong><span>Log expenses, split them fairly and settle up.</span>',
     '<strong>Travel with everything</strong><span>Tickets, documents, flight alerts and offline packs on your phone.</span>',
   ]);
+});
+
+test('the page has the section.wrap blocks the content selector is meant to reach', () => {
+  assert.ok((html.match(/<section class="wrap[ "]/g) || []).length >= 3);
+  assert.equal(/\.motion-ready \.hero-inner/.test(html), false, 'the hero keeps the page CSS entrance');
 });

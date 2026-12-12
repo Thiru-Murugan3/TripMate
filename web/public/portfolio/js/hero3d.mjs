@@ -59,10 +59,8 @@ export function buildPositions(points, cities) {
   return { dots, arcs };
 }
 
-const isDark = () => {
-  const forced = document.documentElement.dataset.theme;
-  return forced ? forced === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-};
+/** The hero is dark in light and dark mode alike (navy backdrop, dimmed photo), so one palette serves both. */
+export const HERO_PALETTE = { dots: '#f4a340', line: '#ffd9a3' };
 
 /**
  * Renders the dot map into `container`. Returns { stop() }.
@@ -115,20 +113,10 @@ export function startHero3d(container, data, opts) {
       return { geo, mat, count: arc.length / 3 };
     });
 
-    const tint = () => {
-      const dark = isDark();
-      dotMat.color.set(dark ? '#f4a340' : '#e8860c');
-      dotMat.blending = dark ? THREE.AdditiveBlending : 0; // additive glow only reads on dark; plain on light
-      dotMat.opacity = dark ? 0.85 : 0.75;
-      dotMat.needsUpdate = true;
-      lines.forEach((l) => l.mat.color.set(dark ? '#ffd9a3' : '#141a33'));
-    };
-    tint();
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener('change', tint);
-    const mo = new MutationObserver(tint);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    cleanups.push(() => mq.removeEventListener('change', tint), () => mo.disconnect());
+    dotMat.color.set(HERO_PALETTE.dots);
+    dotMat.blending = THREE.AdditiveBlending;
+    dotMat.opacity = 0.85;
+    lines.forEach((l) => l.mat.color.set(HERO_PALETTE.line));
 
     const resize = () => {
       const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);

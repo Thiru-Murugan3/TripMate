@@ -1,6 +1,9 @@
 // GSAP + ScrollTrigger motion for the About page. Added on top of the static page:
 // with reduced motion, or if a library failed to load, this does nothing and every element stays visible.
 
+// Blocks that fade up on scroll: direct children of a .wrap inside a section, of a section that is itself .wrap, and .reveal cards.
+export const CONTENT_SELECTOR = 'section .wrap > *:not(.steps):not(.photos), section.wrap > *, .reveal';
+
 export function initMotion({ gsap, ScrollTrigger, root, reduced, fine }) {
   const noop = { killAll() {} };
   if (reduced || !gsap || !ScrollTrigger || !root) return noop;
@@ -15,12 +18,13 @@ export function initMotion({ gsap, ScrollTrigger, root, reduced, fine }) {
     gsap.registerPlugin(ScrollTrigger);
     root.documentElement.classList.add('motion-ready');
 
-    // hero text rises in one after another
-    const hero = all('.hero-inner > *');
-    if (hero.length) track(gsap.from(hero, { y: 28, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.08, delay: 0.1, clearProps: 'opacity,transform' }));
+    // the hero text keeps the page's own CSS entrance: hiding it again here would make it vanish and replay
 
     // every content block fades up as it scrolls into view (the journey has its own motion below)
-    all('section .wrap > *:not(.steps):not(.photos), .reveal').forEach((el) => {
+    const viewH = (root.defaultView && root.defaultView.innerHeight) || 800;
+    all(CONTENT_SELECTOR).forEach((el) => {
+      // already on screen (tall display, restored scroll): leave it, hiding it now would make it flash out and back in
+      if (el.getBoundingClientRect().top < viewH * 0.88) return;
       track(gsap.from(el, { y: 36, opacity: 0, duration: 0.7, ease: 'power2.out', scrollTrigger: scrollIn(el), clearProps: 'opacity,transform' }));
     });
 
