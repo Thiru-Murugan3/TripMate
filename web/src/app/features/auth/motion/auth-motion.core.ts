@@ -6,6 +6,7 @@ export interface Tween { kill?(): void }
 export interface GsapLike {
   from(target: unknown, vars: Record<string, unknown>): Tween;
   to(target: unknown, vars: Record<string, unknown>): Tween;
+  set?(target: unknown, vars: Record<string, unknown>): unknown;
 }
 export type LatLon = [number, number];
 export interface GlobeData { geo: LatLon[]; cities: Record<string, LatLon> }
@@ -119,7 +120,7 @@ export function attachFocusLift(gsap: GsapLike, root: ParentNode): () => void {
     const t = e.target as Element | null;
     if (!t || !t.matches || !t.matches('input, select, textarea')) return;
     const wrapper = t.closest('.field, .form-group, label');
-    if (wrapper) gsap.to(wrapper, { y: up ? -2 : 0, duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
+    if (wrapper) gsap.to(wrapper, up ? { y: -2, duration: 0.2, ease: 'power2.out', overwrite: 'auto' } : { y: 0, duration: 0.2, ease: 'power2.out', overwrite: 'auto', clearProps: 'transform' });
   };
   const inn = handler(true), out = handler(false);
   root.addEventListener('focusin', inn);
@@ -137,12 +138,48 @@ export function watchAlerts(gsap: GsapLike, root: ParentNode, MutationObserverCt
         const isAlert = (n.matches && n.matches(ERROR_ALERT)) || (n.querySelector && n.querySelector(ERROR_ALERT));
         if (!isAlert) continue;
         const card = (n.closest && n.closest(CARD_ANCESTOR)) || root.querySelector(CARD_SELECTOR);
-        if (card) gsap.to(card, { x: [-8, 8, -5, 5, 0], duration: 0.4, ease: 'power1.inOut', overwrite: 'auto' } as Record<string, unknown>);
+        if (card) gsap.to(card, shakeVars());
       }
     }
   });
   observer.observe(root as Node, { childList: true, subtree: true });
   return () => observer.disconnect();
+}
+
+/** GSAP vars for the error shake. The wobble must be `keyframes`: a plain array in `x` is parsed as a string and sticks at -8. */
+export function shakeVars(): Record<string, unknown> {
+  return { keyframes: { x: [-8, 8, -5, 5, 0] }, duration: 0.4, ease: 'power1.inOut', overwrite: 'auto', clearProps: 'transform' };
+}
+
+/** Brings the card back after a fade-out (for when navigation fails and the form must be usable again). Never throws. */
+export function restore(gsap: GsapLike | null, root: ParentNode): void {
+  try {
+    const card = gsap && gsap.set ? root.querySelector(CARD_SELECTOR) : null;
+    if (card && gsap && gsap.set) gsap.set(card, { clearProps: 'opacity,transform' });
+  } catch { /* nothing to restore */ }
+}
+
+/** Play the entrance only if GSAP arrived quickly: later, the screen is already visible and hiding it would flash. */
+export function shouldPlayEntrance(elapsedMs: number, visitorBusy: boolean): boolean {
+  return elapsedMs <= 150 && !visitorBusy;
+}
+
+/** True when the visitor has typed something or is focused in a field of this screen. */
+export function userIsBusy(root: ParentNode, active: Element | null): boolean {
+  const fields = Array.from(root.querySelectorAll('input, textarea')) as Array<{ value?: string }>;
+  if (fields.some((f) => typeof f.value === 'string' && f.value.length > 0)) return true;
+  const r = root as unknown as { contains?(n: Node): boolean };
+  return !!(active && active.matches && active.matches('input, textarea') && r.contains && r.contains(active));
+}
+
+/** Camera distance that frames India (the visible patch of the sphere) in a panel of this aspect ratio, FOV 35. */
+export function globeCameraZ(aspect: number): number {
+  return Math.min(3.1, 1 + 0.95 / Math.min(1, Math.max(aspect, 0.35)));
+}
+
+/** World-space point size that draws each dot `targetPx` pixels wide at the globe's surface (FOV 35). */
+export function dotSize(targetPx: number, cameraZ: number, heightPx: number): number {
+  return (targetPx * 2 * Math.tan(17.5 * Math.PI / 180) * Math.max(0.2, cameraZ - 1)) / Math.max(1, heightPx);
 }
 
 /** Fades the card out before navigating. Always resolves (never rejects), after at most `maxMs`. */
@@ -154,7 +191,7 @@ export function leave(gsap: GsapLike | null, root: ParentNode, maxMs = 400): Pro
     const finish = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
     const timer = setTimeout(finish, maxMs);
     try {
-      gsap.to(card, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in', onComplete: finish });
+      gsap.to(card, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in', overwrite: true, onComplete: finish });
     } catch { finish(); }
   });
 }

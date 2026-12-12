@@ -1,5 +1,5 @@
 import { AfterViewInit, Directive, ElementRef, OnDestroy, inject } from '@angular/core';
-import { GsapLike, attachFocusLift, detectEnv, leave, playEntrance, shouldAnimate, watchAlerts } from './auth-motion.core';
+import { GsapLike, attachFocusLift, detectEnv, leave, playEntrance, restore, shouldAnimate, shouldPlayEntrance, userIsBusy, watchAlerts } from './auth-motion.core';
 
 /**
  * Sign-in screen motion: staggered entrance, field focus lift and an error-card shake.
@@ -10,6 +10,7 @@ export class AuthMotionDirective implements AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private gsap: GsapLike | null = null;
   private destroyed = false;
+  private readonly t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   private readonly cleanups: Array<() => void> = [];
 
   /** True once GSAP has loaded and the motion is running. */
@@ -23,7 +24,8 @@ export class AuthMotionDirective implements AfterViewInit, OnDestroy {
       if (this.destroyed || !gsap) return;
       const el = this.host.nativeElement;
       this.gsap = gsap;
-      playEntrance(gsap, el);
+      // GSAP arrived late, or the visitor already started typing: skip the entrance so the screen never flashes out and back in
+      if (shouldPlayEntrance(performance.now() - this.t0, userIsBusy(el, document.activeElement))) playEntrance(gsap, el);
       this.cleanups.push(attachFocusLift(gsap, el), watchAlerts(gsap, el, window.MutationObserver));
     } catch {
       this.gsap = null; // the screen simply stays as it is
@@ -33,6 +35,11 @@ export class AuthMotionDirective implements AfterViewInit, OnDestroy {
   /** Fades the card out (at most 400 ms). Never rejects. */
   leave(): Promise<void> {
     return leave(this.gsap, this.host.nativeElement);
+  }
+
+  /** Shows the card again after leave() when navigation did not happen. */
+  restore(): void {
+    restore(this.gsap, this.host.nativeElement);
   }
 
   ngOnDestroy(): void {

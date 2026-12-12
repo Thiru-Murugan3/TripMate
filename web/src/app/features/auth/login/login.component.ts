@@ -64,7 +64,7 @@ export class LoginComponent implements OnDestroy, OnInit {
 
     this.request=this.readiness.ready().pipe(switchMap(()=>this.authService.login(credentials)),finalize(()=>{this.isLoading=false;this.slowLogin=false;clearTimeout(this.slowTimer);})).subscribe({
       next: () => {
-        const go=()=>void this.router.navigateByUrl(this.returnUrl).then(ok=>{if(!ok)this.errorMessage='Unable to open your trips. Please try again.';}).catch(()=>this.errorMessage='Unable to open your trips. Please try again.');
+        const go=()=>void this.router.navigateByUrl(this.returnUrl).then(ok=>{if(!ok){this.errorMessage='Unable to open your trips. Please try again.';this.motion?.restore();}}).catch(()=>{this.errorMessage='Unable to open your trips. Please try again.';this.motion?.restore();});
         // fade the card out first when the motion is running; never wait more than 400 ms and never skip the navigation
         const motion=this.motion;
         if(motion&&motion.active)void motion.leave().catch(() => {}).then(go);else go();

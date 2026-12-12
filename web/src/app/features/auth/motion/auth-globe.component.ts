@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject } from '@angular/core';
-import { GlobeData, detectEnv, globeBudget, globePositions, shouldRunGlobe, thin, validateGlobeData } from './auth-motion.core';
+import { GlobeData, detectEnv, dotSize, globeBudget, globeCameraZ, globePositions, shouldRunGlobe, thin, validateGlobeData } from './auth-motion.core';
 
 /**
  * A slowly turning dot-globe of India (real Suttru places) with a saffron route, behind the hero text on login and register.
@@ -59,6 +59,7 @@ export class AuthGlobeComponent implements AfterViewInit, OnDestroy {
     canvas.style.cssText = 'width:100%;height:100%;display:block';
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.give(); });
     host.appendChild(canvas);
+    this.cleanups.push(() => { renderer.dispose(); canvas.remove(); });
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20);
@@ -74,7 +75,7 @@ export class AuthGlobeComponent implements AfterViewInit, OnDestroy {
 
     const dotGeo = new THREE.BufferGeometry();
     dotGeo.setAttribute('position', new THREE.BufferAttribute(dots, 3));
-    const dotMat = new THREE.PointsMaterial({ color: '#f4a340', size: 0.014, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+    const dotMat = new THREE.PointsMaterial({ color: '#f4a340', size: 0.02, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
     world.add(new THREE.Points(dotGeo, dotMat));
 
     const lines = arcs.map((arc) => {
@@ -90,7 +91,9 @@ export class AuthGlobeComponent implements AfterViewInit, OnDestroy {
       const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      camera.position.set(0, 0, 3.4 / Math.min(1, Math.max(camera.aspect, 0.6)));
+      const z = globeCameraZ(camera.aspect);
+      camera.position.set(0, 0, z);
+      dotMat.size = dotSize(window.innerWidth < 700 ? 2.4 : 2.2, z, h);
       camera.updateProjectionMatrix();
     };
     resize();
@@ -132,7 +135,6 @@ export class AuthGlobeComponent implements AfterViewInit, OnDestroy {
     this.cleanups.push(() => {
       occluder.geometry.dispose(); (occluder.material as { dispose(): void }).dispose();
       dotGeo.dispose(); dotMat.dispose(); lines.forEach((l) => { l.geo.dispose(); l.mat.dispose(); });
-      renderer.dispose(); canvas.remove();
     });
 
     host.classList.add('on');

@@ -57,3 +57,15 @@ test('GSAP and Three are only ever imported lazily in the motion files', () => {
   }
   assert.match(read('motion/auth-motion.directive.ts'), /import\('gsap'\)/);
 });
+
+test('login restores the card if navigation fails after the exit animation', () => {
+  const c = read('login/login.component.ts');
+  assert.ok((c.match(/motion\?\.restore\(\)/g) || []).length >= 2, 'both the not-ok and the error branch restore');
+  assert.match(read('motion/auth-motion.directive.ts'), /restore\(\)/);
+});
+
+test('the directive skips the entrance when GSAP arrives late or the visitor is typing', () => {
+  const d = read('motion/auth-motion.directive.ts');
+  assert.match(d, /shouldPlayEntrance/);
+  assert.match(d, /userIsBusy/);
+});

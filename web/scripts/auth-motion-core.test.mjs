@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gsap as realGsap } from 'gsap';
 import { loadTs } from './load-ts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -151,7 +152,7 @@ test('watchAlerts shakes the card once per added alert and disconnects', () => {
   assert.equal(observer.on, true);
   const alert = { nodeType: 1, matches: (s) => s.includes('alert'), querySelector: () => null, closest: () => card };
   observer.cb([{ addedNodes: [alert] }]);
-  assert.equal(g.calls.filter((c) => c[1] === card && Array.isArray(c[2].x)).length, 1);
+  assert.equal(g.calls.filter((c) => c[1] === card && c[2].keyframes && Array.isArray(c[2].keyframes.x) && c[2].x === undefined).length, 1);
   observer.cb([{ addedNodes: [{ nodeType: 1, matches: () => false, querySelector: () => null, closest: () => card }, { nodeType: 3 }] }]);
   assert.equal(g.calls.filter((c) => c[1] === card).length, 1, 'non-alert nodes are ignored');
   off();
@@ -192,4 +193,59 @@ test('watchAlerts does not shake for a success alert', () => {
   const success = { nodeType: 1, matches: (s) => s === '[role="alert"]', querySelector: () => null, closest: () => card };
   observer.cb([{ addedNodes: [success] }]);
   assert.equal(g.calls.length, 0);
+});
+
+test('the shake really returns to rest with real GSAP (an array in x would stick at -8)', () => {
+  const o = { x: 0 };
+  const tw = realGsap.to(o, core.shakeVars());
+  tw.progress(0.3);
+  assert.ok(Number.isFinite(o.x));
+  tw.progress(1);
+  assert.equal(o.x, 0);
+  tw.kill();
+});
+
+test('restore brings a faded card back, and is safe without gsap or a card', () => {
+  const card = {};
+  const sets = [];
+  const g = { set: (el, v) => sets.push([el, v]) };
+  core.restore(g, fakeRoot({ [core.CARD_SELECTOR]: [card] }));
+  assert.equal(sets[0][0], card);
+  assert.match(sets[0][1].clearProps, /opacity/);
+  assert.doesNotThrow(() => core.restore(null, fakeRoot()));
+  assert.doesNotThrow(() => core.restore(g, fakeRoot()));
+  assert.doesNotThrow(() => core.restore({ set() { throw new Error('x'); } }, fakeRoot({ [core.CARD_SELECTOR]: [card] })));
+});
+
+test('the entrance is skipped when GSAP arrived late or the visitor is already typing', () => {
+  assert.equal(core.shouldPlayEntrance(40, false), true);
+  assert.equal(core.shouldPlayEntrance(150, false), true);
+  assert.equal(core.shouldPlayEntrance(151, false), false);
+  assert.equal(core.shouldPlayEntrance(10, true), false);
+});
+
+test('userIsBusy sees typed text and a focused field inside the screen', () => {
+  const field = (v) => ({ value: v, matches: (s) => s.includes('input') });
+  assert.equal(core.userIsBusy(fakeRoot({ 'input, textarea': [field('')] }), null), false);
+  assert.equal(core.userIsBusy(fakeRoot({ 'input, textarea': [field('a@b.c')] }), null), true);
+  const focused = field('');
+  const inside = { ...fakeRoot({ 'input, textarea': [focused] }), contains: (n) => n === focused };
+  assert.equal(core.userIsBusy(inside, focused), true);
+  assert.equal(core.userIsBusy(inside, { matches: () => false }), false);
+});
+
+test('the camera is placed so India fills the panel, further back for narrow panels', () => {
+  assert.ok(core.globeCameraZ(2) >= 1.9 && core.globeCameraZ(2) <= 2.1);
+  assert.ok(core.globeCameraZ(1) >= 1.9 && core.globeCameraZ(1) <= 2.1);
+  assert.ok(core.globeCameraZ(0.5) > core.globeCameraZ(1));
+  assert.ok(core.globeCameraZ(0.01) < 3.2, 'capped');
+});
+
+test('dot size is chosen in screen pixels so dots stay visible on phones and calm on desktops', () => {
+  const small = core.dotSize(2, 1.95, 230), big = core.dotSize(2, 1.95, 900);
+  assert.ok(big > 0 && small > big, 'a shorter panel has fewer pixels per world unit, so it needs a larger world size for the same pixel width');
+  // pixels = size * (h/2)/tan(17.5deg)/dist
+  const px = (s, h, z) => s * (h / 2) / Math.tan(17.5 * Math.PI / 180) / (z - 1);
+  assert.ok(Math.abs(px(big, 900, 1.95) - 2) < 0.05);
+  assert.ok(Math.abs(px(small, 230, 1.95) - 2) < 0.05);
 });
