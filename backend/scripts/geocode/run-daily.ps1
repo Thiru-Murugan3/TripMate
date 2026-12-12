@@ -60,9 +60,10 @@ try {
   $out = & $node (Join-Path $here 'refine-geoapify.mjs') $geo $state 2700 2>&1 | Out-String
   $out.TrimEnd().Split("`n") | ForEach-Object { Write-Log $_.TrimEnd() }
 
+  # Every day: publish whatever this run changed (a PR into development, merged automatically once checks pass).
+  try { Publish-Results } catch { Write-Log ("publish failed (the data file is still updated locally): " + $_.Exception.Message) }
   if ($out -match 'REMAINING\s+0\b') {
-    Write-Log "nothing left to try - publishing the results, then disabling scheduled task $taskName"
-    try { Publish-Results } catch { Write-Log ("publish failed (the data file is still updated locally): " + $_.Exception.Message) }
+    Write-Log "nothing left to try - disabling scheduled task $taskName"
     Disable-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue | Out-Null
   }
   Write-Log "done"
