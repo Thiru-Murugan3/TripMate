@@ -15,6 +15,8 @@ export interface Place {
   category: PlaceCategory;
   latitude?: number;
   longitude?: number;
+  /** True when the position is only the centre of the place's city/area (its exact spot could not be found). */
+  locationApproximate?: boolean;
   estimatedCost?: number;
   notes?: string;
 }

@@ -88,6 +88,75 @@ class PlaceLocationServiceTest {
     }
 
     @Test
+    @DisplayName("finds a place by its bare name near the area when 'Name, Area' finds nothing")
+    void findsByNameNearTheArea() {
+        when(areaGeocoder.geocode("Goa")).thenReturn(GOA);
+        when(pointsOfInterest.search("Chapora Fort, Goa")).thenReturn(List.of());
+        when(pointsOfInterest.search("Chapora Fort", GOA.latitude(), GOA.longitude())).thenReturn(List.of(
+                poi("Chapora Fort", "historic", "15.6059773", "73.7363109")));
+
+        assertEquals(new BigDecimal("15.6059773"), service.locate("Chapora Fort", "Goa").orElseThrow().latitude());
+    }
+
+    @Test
+    @DisplayName("leaves the place unmapped when several different places share the name nearby")
+    void ambiguousNameStaysUnmapped() {
+        when(areaGeocoder.geocode("Goa")).thenReturn(GOA);
+        when(pointsOfInterest.search("Jain Mandir, Goa")).thenReturn(List.of());
+        when(pointsOfInterest.search("Jain Mandir", GOA.latitude(), GOA.longitude())).thenReturn(List.of(
+                poi("Jain Mandir", "amenity", "15.40", "73.90"),
+                poi("Jain Mandir", "amenity", "15.55", "73.80")));
+
+        assertTrue(service.locate("Jain Mandir", "Goa").isEmpty());
+    }
+
+    @Test
+    @DisplayName("accepts repeated hits of one place that are only metres apart")
+    void sameNameSamePlaceIsNotAmbiguous() {
+        when(areaGeocoder.geocode("Goa")).thenReturn(GOA);
+        when(pointsOfInterest.search("Chapora Fort, Goa")).thenReturn(List.of());
+        when(pointsOfInterest.search("Chapora Fort", GOA.latitude(), GOA.longitude())).thenReturn(List.of(
+                poi("Chapora Fort", "historic", "15.6059773", "73.7363109"),
+                poi("Chapora Fort", "tourism", "15.6060000", "73.7363500")));
+
+        assertTrue(service.locate("Chapora Fort", "Goa").isPresent());
+    }
+
+    @Test
+    @DisplayName("locateOrApproximate: gives the exact spot, not approximate, when one is found")
+    void approximateServiceStillPrefersExact() {
+        when(areaGeocoder.geocode("Goa")).thenReturn(GOA);
+        when(pointsOfInterest.search("Chapora Fort, Goa")).thenReturn(List.of(
+                poi("Chapora Fort", "historic", "15.6059773", "73.7363109")));
+
+        var found = service.locateOrApproximate("Chapora Fort", "Goa").orElseThrow();
+
+        assertFalse(found.approximate());
+        assertEquals(new BigDecimal("15.6059773"), found.latitude());
+    }
+
+    @Test
+    @DisplayName("locateOrApproximate: pins an unfindable place at its area's centre and flags it approximate")
+    void approximateFallsBackToAreaCentre() {
+        when(areaGeocoder.geocode("Goa")).thenReturn(GOA);
+        when(pointsOfInterest.search("Hidden Viewpoint, Goa")).thenReturn(List.of());
+
+        var found = service.locateOrApproximate("Hidden Viewpoint", "Goa").orElseThrow();
+
+        assertTrue(found.approximate());
+        assertEquals(GOA.latitude(), found.latitude());
+        assertEquals(GOA.longitude(), found.longitude());
+    }
+
+    @Test
+    @DisplayName("locateOrApproximate: stays empty only when no area can be resolved at all")
+    void approximateNeedsAnArea() {
+        when(areaGeocoder.geocode("Nowhereland")).thenReturn(null);
+
+        assertTrue(service.locateOrApproximate("Hidden Viewpoint", "Nowhereland").isEmpty());
+    }
+
+    @Test
     @DisplayName("leaves the place unmapped when the lookup service is down")
     void providerDownStaysUnmapped() {
         when(pointsOfInterest.search("Fort Aguada, Goa")).thenThrow(new RestClientException("down"));

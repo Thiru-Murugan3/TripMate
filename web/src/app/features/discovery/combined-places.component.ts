@@ -100,7 +100,8 @@ export class CombinedPlacesComponent extends DestinationDiscoveryComponent {
   }
   override ngOnDestroy():void {this.detailRequests.unsubscribe();super.ngOnDestroy();}
   distanceLabel(place:DiscoveredPlace):string {
-    return Number.isFinite(place.distanceKm) && place.distanceKm >= 0 ? place.distanceKm+' km' : 'Location not mapped';
+    // No exact spot is known: the card is pinned in its own area, so say so instead of leaving the place unlocated.
+    return Number.isFinite(place.distanceKm) && place.distanceKm >= 0 ? place.distanceKm+' km' : (place.city ? 'In '+place.city : 'In this area');
   }
   visitTime(place:DiscoveredPlace):string {
     const activity=place.activityDuration;

@@ -66,6 +66,18 @@ public class PlaceController {
         );
     }
 
+    /** Looks up positions for this trip's places that have none; returns all places. */
+    @PostMapping("/auto-locate")
+    public ResponseEntity<List<PlaceResponse>> autoLocatePlaces(
+            @PathVariable Long tripId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @RequestBody(required = false) AutoLocateRequest request
+    ) {
+        return ResponseEntity.ok(
+                placeService.autoLocatePlaces(tripId, userPrincipal.getId(), request == null ? null : request.placeIds())
+        );
+    }
+
     @DeleteMapping("/{placeId}")
     public ResponseEntity<Map<String, String>> deletePlace(
             @PathVariable Long tripId,

@@ -30,7 +30,10 @@ public class PlaceLocationService {
     /** A hit this close to the area centre means the search only found the town, not the place. */
     static final double MIN_KM_FROM_AREA_CENTRE = 0.2;
 
-    public record Location(BigDecimal latitude, BigDecimal longitude) {}
+    /** A position; {@code approximate} is true when it is only the centre of the place's area, not the place itself. */
+    public record Location(BigDecimal latitude, BigDecimal longitude, boolean approximate) {
+        public Location(BigDecimal latitude, BigDecimal longitude) { this(latitude, longitude, false); }
+    }
 
     private final PointOfInterestLookup pointsOfInterest;
     private final DestinationGeocodingService areaGeocoder;
@@ -53,8 +56,60 @@ public class PlaceLocationService {
                 }
                 return Optional.of(new Location(hit.latitude(), hit.longitude()));
             }
+            Optional<Location> nearby = centre.flatMap(c -> findByNameNear(place, area, c));
+            if (nearby.isPresent()) return nearby;
         }
         return Optional.empty();
+    }
+
+    /**
+     * Always gives a position when any of the areas can be found: the place's exact spot when a source has it,
+     * otherwise the centre of the first area that resolves, flagged approximate so the app can label it.
+     * Empty only when no area can be resolved at all.
+     */
+    public Optional<Location> locateOrApproximate(String name, String... areas) {
+        Optional<Location> exact = locate(name, areas);
+        if (exact.isPresent()) return exact;
+        Set<String> tried = new LinkedHashSet<>();
+        for (String raw : areas) {
+            if (raw == null || raw.isBlank() || !tried.add(raw.trim().toLowerCase())) continue;
+            Optional<GeocodedDestination> centre = areaCentre(raw.trim());
+            if (centre.isPresent()) return Optional.of(new Location(centre.get().latitude(), centre.get().longitude(), true));
+        }
+        return Optional.empty();
+    }
+
+    /** Hits of the same name within this distance of each other are one place; further apart means the name is ambiguous. */
+    static final double SAME_PLACE_KM = 1;
+
+    /**
+     * Second try for a place the "name, area" search missed: the bare name, ranked by closeness to the area centre.
+     * Used only when exactly one place of that name is found nearby; several different ones (for example every
+     * "Jain Mandir" in a big city) mean we cannot tell which is meant, so the place stays unmapped instead of guessed.
+     */
+    private Optional<Location> findByNameNear(String place, String area, GeocodedDestination centre) {
+        List<PointOfInterestLookup.Candidate> matches = searchNear(place, centre).stream()
+                .filter(hit -> sameName(hit.name(), place, area))
+                .filter(hit -> {
+                    double km = distance(centre, hit);
+                    return km <= MAX_KM_FROM_AREA && km >= MIN_KM_FROM_AREA_CENTRE;
+                })
+                .toList();
+        if (matches.isEmpty()) return Optional.empty();
+        PointOfInterestLookup.Candidate first = matches.get(0);
+        boolean ambiguous = matches.stream().anyMatch(hit -> WikivoyageGuideService.distanceKm(
+                first.latitude().doubleValue(), first.longitude().doubleValue(),
+                hit.latitude().doubleValue(), hit.longitude().doubleValue()) > SAME_PLACE_KM);
+        return ambiguous ? Optional.empty() : Optional.of(new Location(first.latitude(), first.longitude()));
+    }
+
+    private List<PointOfInterestLookup.Candidate> searchNear(String place, GeocodedDestination centre) {
+        try {
+            return pointsOfInterest.search(place, centre.latitude(), centre.longitude());
+        } catch (RuntimeException ex) {
+            log.debug("Place location lookup failed: {}", ex.getClass().getSimpleName());
+            return List.of();
+        }
     }
 
     private static boolean sameName(String found, String wanted, String area) {

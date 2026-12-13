@@ -31,9 +31,20 @@ public class PointOfInterestLookup {
 
     /** Indian results for the query, best first; roads and streets are skipped. */
     public List<Candidate> search(String query) {
-        var uri = UriComponentsBuilder.fromUriString(baseUrl + "/api")
-                .queryParam("q", query + ", India").queryParam("limit", 6).queryParam("lang", "en")
-                .build().encode().toUri();
+        return search(query, null, null);
+    }
+
+    /**
+     * Same, but results near the given point rank first. Searching by the bare place name with a nearby point finds
+     * places that "Name, Town" misses, because the search engine cannot read a nearby town as part of an address.
+     */
+    public List<Candidate> search(String query, BigDecimal nearLatitude, BigDecimal nearLongitude) {
+        var builder = UriComponentsBuilder.fromUriString(baseUrl + "/api")
+                .queryParam("q", query + ", India").queryParam("limit", 8).queryParam("lang", "en");
+        if (nearLatitude != null && nearLongitude != null) {
+            builder.queryParam("lat", nearLatitude.toPlainString()).queryParam("lon", nearLongitude.toPlainString());
+        }
+        var uri = builder.build().encode().toUri();
         JsonNode response = client.get().uri(uri).retrieve().body(JsonNode.class);
         JsonNode features = response == null ? null : response.path("features");
         if (features == null || !features.isArray()) return List.of();
