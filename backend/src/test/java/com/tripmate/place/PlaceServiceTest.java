@@ -140,7 +140,7 @@ class PlaceServiceTest {
         CreatePlaceRequest request = new CreatePlaceRequest("Fort Aguada", PlaceCategory.ATTRACTION,
                 null, null, null, "Recommended in Goa.", "Goa");
         when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
-        when(placeLocationService.locate("Fort Aguada", "Goa", "Goa")).thenReturn(Optional.of(
+        when(placeLocationService.locateOrApproximate("Fort Aguada", "Goa", "Goa")).thenReturn(Optional.of(
                 new PlaceLocationService.Location(new BigDecimal("15.4920"), new BigDecimal("73.7732"))));
         when(placeRepository.save(any(Place.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -171,7 +171,7 @@ class PlaceServiceTest {
                 null, null, null, null, "Goa");
         when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
         when(placeRepository.findByIdAndTripId(100L, 10L)).thenReturn(Optional.of(place));
-        when(placeLocationService.locate("Baga Beach", "Goa", "Goa")).thenReturn(Optional.of(
+        when(placeLocationService.locateOrApproximate("Baga Beach", "Goa", "Goa")).thenReturn(Optional.of(
                 new PlaceLocationService.Location(new BigDecimal("15.5553"), new BigDecimal("73.7517"))));
         when(placeRepository.save(any(Place.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -344,6 +344,89 @@ class PlaceServiceTest {
         placeService.deletePlace(10L, 100L, 1L);
 
         verify(placeRepository, times(1)).delete(place);
+    }
+
+    @Test
+    @DisplayName("autoLocatePlaces: saves a found position for an unmapped place and leaves mapped and unfindable places alone")
+    void autoLocatePlaces_FillsOnlyWhatIsFound() {
+        Place unmappedFound = Place.builder().id(101L).trip(trip).name("Chapora Fort").category(PlaceCategory.ATTRACTION).build();
+        Place unmappedLost = Place.builder().id(102L).trip(trip).name("Nowhere Viewpoint").category(PlaceCategory.ATTRACTION).build();
+        when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
+        when(placeRepository.findByTripIdOrderByIdAsc(10L)).thenReturn(List.of(place, unmappedFound, unmappedLost));
+        when(placeLocationService.locateOrApproximate("Chapora Fort", "Goa")).thenReturn(Optional.of(
+                new PlaceLocationService.Location(new BigDecimal("15.6059773"), new BigDecimal("73.7363109"))));
+        when(placeLocationService.locateOrApproximate("Nowhere Viewpoint", "Goa")).thenReturn(Optional.empty());
+
+        List<PlaceResponse> result = placeService.autoLocatePlaces(10L, 1L, null);
+
+        assertEquals(3, result.size());
+        assertEquals(new BigDecimal("15.6059773"), unmappedFound.getLatitude());
+        assertNull(unmappedLost.getLatitude());
+        verify(placeRepository, times(1)).save(unmappedFound);
+        verify(placeRepository, never()).save(unmappedLost);
+        verify(placeLocationService, never()).locateOrApproximate(eq("Baga Beach"), any());
+    }
+
+    @Test
+    @DisplayName("autoLocatePlaces: a viewer cannot trigger lookups")
+    void autoLocatePlaces_ViewerForbidden() {
+        when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
+        when(tripMemberRepository.findByTripIdAndUserIdAndMemberStatus(10L, 3L, MemberStatus.ACTIVE))
+                .thenReturn(Optional.of(TripMember.builder().trip(trip).user(viewerUser).role(TripRole.VIEWER).memberStatus(MemberStatus.ACTIVE).build()));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> placeService.autoLocatePlaces(10L, 3L, null));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        verifyNoInteractions(placeLocationService);
+    }
+
+    @Test
+    @DisplayName("autoLocatePlaces: only looks up the requested places, so ones that already failed are not retried")
+    void autoLocatePlaces_OnlyRequestedIds() {
+        Place failedBefore = Place.builder().id(101L).trip(trip).name("Nowhere Viewpoint").category(PlaceCategory.ATTRACTION).build();
+        Place next = Place.builder().id(102L).trip(trip).name("Chapora Fort").category(PlaceCategory.ATTRACTION).build();
+        when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
+        when(placeRepository.findByTripIdOrderByIdAsc(10L)).thenReturn(List.of(failedBefore, next));
+        when(placeLocationService.locateOrApproximate("Chapora Fort", "Goa")).thenReturn(Optional.of(
+                new PlaceLocationService.Location(new BigDecimal("15.6059773"), new BigDecimal("73.7363109"))));
+
+        placeService.autoLocatePlaces(10L, 1L, List.of(102L));
+
+        verify(placeLocationService, never()).locateOrApproximate(eq("Nowhere Viewpoint"), any());
+        assertEquals(new BigDecimal("15.6059773"), next.getLatitude());
+    }
+
+    @Test
+    @DisplayName("autoLocatePlaces: a place with no exact spot is pinned at its area and flagged approximate")
+    void autoLocatePlaces_ApproximateFallbackIsFlagged() {
+        Place lost = Place.builder().id(101L).trip(trip).name("Hidden Viewpoint").category(PlaceCategory.ATTRACTION).build();
+        when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
+        when(placeRepository.findByTripIdOrderByIdAsc(10L)).thenReturn(List.of(lost));
+        when(placeLocationService.locateOrApproximate("Hidden Viewpoint", "Goa")).thenReturn(Optional.of(
+                new PlaceLocationService.Location(new BigDecimal("15.3004"), new BigDecimal("74.0855"), true)));
+
+        List<PlaceResponse> result = placeService.autoLocatePlaces(10L, 1L, null);
+
+        assertTrue(lost.isLocationApproximate());
+        assertEquals(new BigDecimal("15.3004"), lost.getLatitude());
+        assertTrue(result.get(0).locationApproximate());
+    }
+
+    @Test
+    @DisplayName("updatePlace: editing only the notes keeps an approximate pin approximate; a new position is exact")
+    void updatePlace_ApproximateFlagFollowsThePosition() {
+        place.setLocationApproximate(true);
+        when(tripRepository.findById(10L)).thenReturn(Optional.of(trip));
+        when(placeRepository.findByIdAndTripId(100L, 10L)).thenReturn(Optional.of(place));
+        when(placeRepository.save(place)).thenReturn(place);
+
+        placeService.updatePlace(10L, 100L, 1L, new UpdatePlaceRequest("Baga Beach", PlaceCategory.ATTRACTION,
+                place.getLatitude(), place.getLongitude(), new BigDecimal("500.00"), "new note", null));
+        assertTrue(place.isLocationApproximate());
+
+        placeService.updatePlace(10L, 100L, 1L, new UpdatePlaceRequest("Baga Beach", PlaceCategory.ATTRACTION,
+                new BigDecimal("15.5000"), new BigDecimal("73.7000"), new BigDecimal("500.00"), "new note", null));
+        assertFalse(place.isLocationApproximate());
     }
 
     @Test

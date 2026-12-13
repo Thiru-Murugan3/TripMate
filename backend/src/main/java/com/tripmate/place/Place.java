@@ -36,6 +36,11 @@ public class Place {
     @Column(precision = 10, scale = 7)
     private BigDecimal longitude;
 
+    /** True when the position is the centre of the place's city/area because the exact spot could not be found. */
+    @Column(name = "location_approximate", nullable = false)
+    @Builder.Default
+    private boolean locationApproximate = false;
+
     @Column(name = "estimated_cost", precision = 12, scale = 2)
     @Builder.Default
     private BigDecimal estimatedCost = BigDecimal.ZERO;

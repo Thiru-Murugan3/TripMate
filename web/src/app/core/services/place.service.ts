@@ -27,6 +27,11 @@ export class PlaceService {
     );
   }
 
+  /** Asks the server to find positions for these places of the trip (they have none). Returns all of the trip's places. */
+  autoLocatePlaces(tripId: number, placeIds: number[]): Observable<Place[]> {
+    return this.http.post<Place[]>(`${this.baseUrl}/${tripId}/places/auto-locate`, { placeIds });
+  }
+
   createPlace(tripId: number, request: CreatePlaceRequest): Observable<Place> {
     return this.http.post<Place>(
       `${this.baseUrl}/${tripId}/places`,

@@ -233,7 +233,7 @@ public class DestinationDiscoveryService {
 
     /** Highest popularity given to Suttru's recommended list; list order is preserved below it. */
     static final int LIST_POPULARITY = 1000;
-    /** Distance sent for list places with no known location (shown as "Location not mapped"). */
+    /** Distance sent for list places with no known exact spot (the app shows "In &lt;city&gt;" instead of a distance). */
     static final double UNMAPPED_DISTANCE = -1;
 
     /**
@@ -271,7 +271,7 @@ public class DestinationDiscoveryService {
             boolean mapped = item.mapped();
             BigDecimal lat = mapped ? BigDecimal.valueOf(item.latitude()) : destination.latitude();
             BigDecimal lon = mapped ? BigDecimal.valueOf(item.longitude()) : destination.longitude();
-            // Real distance when the place has coordinates; UNMAPPED_DISTANCE tells the app to say "Location not mapped".
+            // Real distance when the place has coordinates; UNMAPPED_DISTANCE tells the app to say the place is "In <city>".
             double distance = mapped ? Math.round(haversine(destination.latitude().doubleValue(), destination.longitude().doubleValue(),
                     item.latitude(), item.longitude()) * 10) / 10.0 : UNMAPPED_DISTANCE;
             String lead = item.fromInstagram() ? "Popular with travellers on Instagram in " + city + "." : "Recommended in " + city + ".";

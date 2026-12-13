@@ -10,7 +10,8 @@ public record PlaceResponse(
         BigDecimal latitude,
         BigDecimal longitude,
         BigDecimal estimatedCost,
-        String notes
+        String notes,
+        boolean locationApproximate
 ) {
     public static PlaceResponse from(Place place) {
         return new PlaceResponse(
@@ -21,7 +22,8 @@ public record PlaceResponse(
                 place.getLatitude(),
                 place.getLongitude(),
                 place.getEstimatedCost(),
-                place.getNotes()
+                place.getNotes(),
+                place.isLocationApproximate()
         );
     }
 }
