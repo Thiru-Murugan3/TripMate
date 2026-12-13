@@ -12,7 +12,7 @@ describe('Hotel-based daily sightseeing routes',()=>{
  beforeEach(()=>{
   localStorage.removeItem('tripmate-route-start-10');localStorage.removeItem('tripmate-route-start-10:map');
   api={getItinerary:()=>of({totalActivities:5,days:[day]}),reorder:jasmine.createSpy().and.returnValue(of({days:[day]}))};
-  placeApi={getPlaces:()=>of(places)};
+  placeApi={getPlaces:()=>of(places),autoLocatePlaces:jasmine.createSpy('autoLocatePlaces').and.callFake(()=>of(places))};
   TestBed.configureTestingModule({providers:[{provide:ItineraryService,useValue:api},{provide:PlaceService,useValue:placeApi}]});
  });
  afterEach(()=>{localStorage.removeItem('tripmate-route-start-10');localStorage.removeItem('tripmate-route-start-10:map');});
@@ -65,5 +65,18 @@ describe('Hotel-based daily sightseeing routes',()=>{
   const lateItinerary=new Subject<any>(),latePlaces=new Subject<any>();api.getItinerary=()=>lateItinerary;placeApi.getPlaces=()=>latePlaces;
   const {f,c}=setup();c.tripId=20;lateItinerary.next({days:[day]});latePlaces.next(places);
   expect(c.itinerary).toBeNull();expect(c.places).toEqual([]);f.destroy();
+ });
+ it('finds positions for places without one by itself, asking only for those and only once',()=>{
+  const {f,c}=setup();
+  expect(placeApi.autoLocatePlaces).toHaveBeenCalledTimes(1);
+  const [tripId,ids]=placeApi.autoLocatePlaces.calls.mostRecent().args;
+  expect(tripId).toBe(10);
+  expect(ids).toEqual(places.filter(p=>p.latitude==null||p.longitude==null).map(p=>p.id));
+  expect(ids).not.toContain(1);
+  f.destroy();
+ });
+ it('does not look places up when the viewer cannot edit',()=>{
+  const f=TestBed.createComponent(ItineraryPlannerComponent),c=f.componentInstance;c.tripId=10;c.canEdit=false;c.loadAll();
+  expect(placeApi.autoLocatePlaces).not.toHaveBeenCalled();f.destroy();
  });
 });
