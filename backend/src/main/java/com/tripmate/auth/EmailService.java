@@ -29,18 +29,21 @@ public class EmailService {
     private final String apiKey;
     private final String senderEmail;
     private final String senderName;
+    private final boolean devFallback;
 
     public EmailService(
             @Value("${brevo.api-url:https://api.brevo.com/v3/smtp/email}") String apiUrl,
             @Value("${brevo.api-key:}") String apiKey,
             @Value("${brevo.sender-email:}") String senderEmail,
-            @Value("${brevo.sender-name:Suttru}") String senderName
+            @Value("${brevo.sender-name:Suttru}") String senderName,
+            @Value("${brevo.dev-fallback:false}") boolean devFallback
     ) {
         this.restClient = RestClient.create();
         this.apiUrl = apiUrl;
         this.apiKey = apiKey;
         this.senderEmail = senderEmail;
         this.senderName = senderName;
+        this.devFallback = devFallback;
     }
 
     @PostConstruct
@@ -125,6 +128,10 @@ public class EmailService {
             String textContent,
             String emailPurpose
     ) {
+        if (devFallback && !isConfigured()) {
+            logInsteadOfSending(recipientEmail, subject, textContent, "Brevo is not configured");
+            return;
+        }
         validateConfiguration();
 
         SendTransactionalEmailRequest request = new SendTransactionalEmailRequest(
@@ -160,6 +167,11 @@ public class EmailService {
                 responseBody = responseBody.substring(0, 1000) + "...";
             }
 
+            if (devFallback) {
+                logInsteadOfSending(recipientEmail, subject, textContent,
+                        "Brevo rejected it with HTTP " + ex.getStatusCode().value());
+                return;
+            }
             log.error(
                     "Brevo rejected {} email for {} with HTTP {}. Provider response: {}",
                     emailPurpose,
@@ -174,6 +186,10 @@ public class EmailService {
                             "). Check the backend log for the provider error."
             );
         } catch (RestClientException ex) {
+            if (devFallback) {
+                logInsteadOfSending(recipientEmail, subject, textContent, "Brevo is unreachable");
+                return;
+            }
             log.error(
                     "Unable to reach Brevo while sending {} email to {}: {}",
                     emailPurpose,
@@ -197,8 +213,17 @@ public class EmailService {
         }
     }
 
+    private boolean isConfigured() {
+        return StringUtils.hasText(apiKey) && StringUtils.hasText(senderEmail);
+    }
+
+    /** Local development only (TRIPMATE_EMAIL_DEV_FALLBACK=true): print the email so the flow can still be tested. */
+    private void logInsteadOfSending(String recipientEmail, String subject, String textContent, String reason) {
+        log.warn("DEV EMAIL FALLBACK ({}). Not sent to {} | subject: {}\n{}", reason, recipientEmail, subject, textContent);
+    }
+
     private void validateConfiguration() {
-        if (!StringUtils.hasText(apiKey) || !StringUtils.hasText(senderEmail)) {
+        if (!isConfigured()) {
             log.error("Brevo email provider is not configured. TRIPMATE_BREVO_API_KEY or TRIPMATE_BREVO_SENDER_EMAIL is missing.");
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
