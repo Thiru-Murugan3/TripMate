@@ -1,0 +1,87 @@
+import { Injectable, NgZone, inject } from '@angular/core';
+import { detectEnv, shouldAnimate } from '../../features/auth/motion/auth-motion.core';
+import { MotionGsap, hoverLift, openOverlay, playReveal, pressIn, pressOut, revealTargets } from './motion.core';
+
+const PRESS_SELECTOR = 'button, a, [role="button"], [role="tab"], .trip-card, .card';
+const HOVER_SELECTOR = '.card, .trip-card, .booking-card, .expense-card';
+const OVERLAY_SELECTOR = '.modal-backdrop .modal, .modal-backdrop .modal-content';
+
+/**
+ * App-wide GSAP motion: reveals new cards, press/hover feedback and modal open, for every screen.
+ * GSAP loads lazily; under reduced motion, save-data or a failed load nothing is touched.
+ */
+@Injectable({ providedIn: 'root' })
+export class MotionService {
+  private readonly zone = inject(NgZone);
+  private readonly seen = new WeakSet<Element>();
+  private readonly cleanups: Array<() => void> = [];
+  private started = false;
+  gsap: MotionGsap | null = null;
+
+  async start(root: HTMLElement | null = document.querySelector<HTMLElement>('.main-content')): Promise<void> {
+    if (this.started || typeof window === 'undefined' || !root) return;
+    const env = detectEnv();
+    if (!shouldAnimate(env) || env.saveData) return;
+    this.started = true;
+    try {
+      const mod: any = await import('gsap');
+      const gsap = (mod.gsap ?? mod.default) as MotionGsap;
+      if (!this.started || !gsap) return;
+      this.gsap = gsap;
+      this.zone.runOutsideAngular(() => this.attach(gsap, root));
+    } catch {
+      this.gsap = null; // the app simply stays static
+    }
+  }
+
+  stop(): void {
+    this.started = false;
+    this.cleanups.splice(0).forEach((fn) => fn());
+    this.gsap = null;
+  }
+
+  private attach(gsap: MotionGsap, root: HTMLElement): void {
+    root.querySelectorAll('*').forEach((el) => this.seen.add(el));
+
+    let pending: Element[] = [];
+    let frame = 0;
+    const flush = () => {
+      frame = 0;
+      const batch = pending.filter((el) => el.isConnected);
+      pending = [];
+      playReveal(gsap, revealTargets(batch, this.seen));
+    };
+    const observer = new MutationObserver((records) => {
+      for (const r of records) {
+        r.addedNodes.forEach((n) => {
+          if (n.nodeType !== 1) return;
+          const el = n as Element;
+          pending.push(el, ...Array.from(el.querySelectorAll('*')));
+          const overlay = el.matches(OVERLAY_SELECTOR) ? el : el.querySelector(OVERLAY_SELECTOR);
+          if (overlay) openOverlay(gsap, overlay);
+        });
+      }
+      if (!frame && pending.length) frame = requestAnimationFrame(flush);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    this.cleanups.push(() => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); });
+
+    const on = (type: string, fn: (e: Event) => void) => {
+      document.addEventListener(type, fn, true);
+      this.cleanups.push(() => document.removeEventListener(type, fn, true));
+    };
+    const pressed = (e: Event) => ((e.target as Element | null)?.closest?.(PRESS_SELECTOR) as HTMLElement | null);
+    let held: Element | null = null; // released on any pointerup, even one that ends outside the element
+    on('pointerdown', (e) => { const t = pressed(e); if (t && !(t as HTMLButtonElement).disabled) { held = t; pressIn(gsap, t); } });
+    for (const type of ['pointerup', 'pointercancel']) on(type, () => { if (held) { pressOut(gsap, held); held = null; } });
+
+    if (window.matchMedia('(hover: hover)').matches) {
+      const lift = (on_: boolean) => (e: Event) => {
+        const t = (e.target as Element | null)?.closest?.(HOVER_SELECTOR);
+        if (t) hoverLift(gsap, t, on_);
+      };
+      on('pointerover', lift(true));
+      on('pointerout', lift(false));
+    }
+  }
+}

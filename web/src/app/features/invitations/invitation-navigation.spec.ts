@@ -4,6 +4,7 @@ import { BackendReadinessService } from '../../core/services/backend-readiness.s
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { AppComponent } from '../../app.component';
+import { MotionService } from '../../shared/motion/motion.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RegisterComponent } from '../auth/register/register.component';
 import { LoginComponent } from '../auth/login/login.component';
@@ -13,7 +14,7 @@ describe('Mobile invitation navigation',()=>{
   const navigate=jasmine.createSpy().and.resolveTo(true);
   const router={url:'/login',events:new Subject(),navigateByUrl:navigate} as unknown as Router;
   const nativeWindow=window as Window & {SuttruPendingInvitationPath?:string};
-  const app=new AppComponent(router,new NgZone({enableLongStackTrace:false}));
+  const app=new AppComponent(router,new NgZone({enableLongStackTrace:false}),{start:async()=>{},stop:()=>{}} as unknown as MotionService);
   try {
    nativeWindow.SuttruPendingInvitationPath='/invite/cold-token';
    app.ngAfterViewInit();tick();
