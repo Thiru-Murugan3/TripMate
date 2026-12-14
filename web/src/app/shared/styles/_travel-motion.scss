@@ -1,14 +1,8 @@
-// App-wide travel motion for phones.
-// Everything is scoped to the routed page (.main-content) so component unit tests and
-// desktop layouts are untouched, and it all switches off for reduced motion.
-// Entrances use the individual `translate` property and a `backwards` fill, so they never
-// override a component's own `transform` or opacity once they finish.
+// Ambient travel motion for phones (waves, button sheen, loaders). Entrances, page transitions,
+// press/hover feedback and count-ups are driven by GSAP in shared/motion/motion.service.ts.
+// Scoped to the routed page (.main-content) and switched off for reduced motion.
 
-$ease-out: cubic-bezier(.2, .8, .2, 1);
 
-@keyframes tm-rise { from { opacity: 0; translate: 0 12px; } }
-@keyframes tm-fade { from { opacity: 0; } }
-@keyframes tm-pop { from { opacity: 0; scale: .94; } }
 @keyframes tm-dash { to { stroke-dashoffset: -28; } }
 @keyframes tm-float { 50% { translate: 0 -5px; } }
 @keyframes tm-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
@@ -49,30 +43,6 @@ $wave-strip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
     background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .35), transparent);
     animation: tm-sheen 4.5s ease-in-out infinite;
   }
-
-  // Entrance choreography for whichever page just opened.
-  // Only the page's top-level blocks move, all starting at once (no delay), so offsets never
-  // stack through nested sections and a tap is never aimed at a button that is about to shift.
-  // Cards and tiles inside them fade in one after another without moving.
-  .main-content > :not(router-outlet) > * > :is(section, article, header, nav, div) {
-    animation: tm-rise .45s $ease-out backwards;
-  }
-  .main-content > :not(router-outlet) :is(article, .card, .stat, .trip-card, .booking-card, .expense-card) {
-    animation: tm-fade .5s ease-out backwards;
-  }
-  @for $i from 1 through 8 {
-    .main-content > :not(router-outlet) :is(article, .card, .stat, .trip-card, .booking-card, .expense-card):nth-child(#{$i}) {
-      animation-delay: #{60 + ($i - 1) * 70}ms;
-    }
-  }
-
-  // Tactile press feedback that composes with any existing transform.
-  .main-content :is(button, a, [role='button'], [role='tab'], .card, .trip-card, label):not(:disabled) {
-    transition-property: scale, background-color, color, border-color, box-shadow, opacity;
-    transition-duration: .16s;
-  }
-  .main-content :is(button, a, [role='button'], [role='tab'], .trip-card):not(:disabled):active { scale: .97; }
-  .main-content :is(.card, article):active { scale: .99; }
 
   // Shimmer for loading placeholders that use the shared spinner card.
   .main-content .state-card .spinner + h2 {

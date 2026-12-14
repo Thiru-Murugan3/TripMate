@@ -24,7 +24,7 @@
     "portfolio:images": "node scripts/compress-portfolio-images.mjs",
     "portfolio:about": "node scripts/build-about-bundle.mjs",
     "auth:points": "node scripts/build-auth-points.mjs",
-    "test:motion": "node --test scripts/motion-core.test.mjs",
+    "test:motion": "node --test scripts/motion-core.test.mjs scripts/motion-wiring.test.mjs",
     "test:auth-motion": "node --test scripts/auth-points.test.mjs scripts/auth-motion-core.test.mjs scripts/auth-wiring.test.mjs scripts/auth-globe.test.mjs"
   },
   "private": true,
