@@ -31,6 +31,13 @@ describe('MotionService', () => {
     expect(a.getAttribute('style')).toBeNull();
   });
 
+  it('stays static on a low-core device', async () => {
+    stubMotion(false);
+    spyOnProperty(navigator, 'hardwareConcurrency').and.returnValue(2);
+    await service.start(root);
+    expect(service.gsap).toBeNull();
+  });
+
   it('reveals a card added after start', async () => {
     stubMotion(false);
     await service.start(root);
@@ -60,7 +67,7 @@ describe('MotionService', () => {
   });
 });
 
-import { Component } from '@angular/core';
+import { Component, NgZone } from '@angular/core';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 
 @Component({ standalone: true, selector: 'app-a', template: 'a' }) class AComponent {}
@@ -89,6 +96,15 @@ describe('MotionService route transitions', () => {
     await service.start(host);
   });
   afterEach(() => { service.stop(); host.remove(); });
+
+  it('starts the page tween outside Angular so GSAP does not drive change detection', async () => {
+    const zone = TestBed.inject(NgZone);
+    let inZone = null as boolean | null;
+    const real = gsap.fromTo.bind(gsap);
+    spyOn(gsap, 'fromTo').and.callFake(((...a: any[]) => { inZone = NgZone.isInAngularZone(); return (real as any)(...a); }) as any);
+    await zone.run(() => router.navigateByUrl('/b'));
+    expect(inZone as boolean | null).toBe(false);
+  });
 
   it('animates moving to a different screen', async () => {
     await router.navigateByUrl('/b');

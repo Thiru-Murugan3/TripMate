@@ -1,7 +1,6 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
-import { detectEnv, shouldAnimate } from '../../features/auth/motion/auth-motion.core';
-import { MotionGsap, hoverLift, isSameScreen, openOverlay, playPage, playReveal, pressIn, pressOut, revealTargets } from './motion.core';
+import { MotionGsap, hoverLift, isSameScreen, openOverlay, playPage, playReveal, pressIn, pressOut, revealTargets, shouldRunMotion } from './motion.core';
 
 const PRESS_SELECTOR = 'button, a, [role="button"], [role="tab"], .trip-card, .card';
 const HOVER_SELECTOR = '.card, .trip-card, .booking-card, .expense-card';
@@ -25,8 +24,13 @@ export class MotionService {
 
   async start(root: HTMLElement | null = document.querySelector<HTMLElement>('.main-content')): Promise<void> {
     if (this.started || typeof window === 'undefined' || !root) return;
-    const env = detectEnv();
-    if (!shouldAnimate(env) || env.saveData) { this.resolveReady(null); return; }
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const env = {
+      reducedMotion: !!window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      saveData: !!nav.connection?.saveData,
+      cores: nav.hardwareConcurrency || 4,
+    };
+    if (!shouldRunMotion(env)) { this.resolveReady(null); return; }
     this.started = true;
     try {
       const mod: any = await import('gsap');
@@ -39,6 +43,11 @@ export class MotionService {
       this.gsap = null; // the app simply stays static
       this.resolveReady(null);
     }
+  }
+
+  /** Runs `fn` outside Angular's zone so GSAP's animation frames never trigger change detection. */
+  outside<T>(fn: () => T): T {
+    return this.zone.runOutsideAngular(fn);
   }
 
   stop(): void {
@@ -83,8 +92,8 @@ export class MotionService {
       if (same) return;
       const page = root.querySelector(':scope > :not(router-outlet)');
       if (!page) return;
-      gsap.killTweensOf?.(page);
-      playPage(gsap, page);
+      // Router events fire inside Angular's zone; GSAP's frame loop must not (it would tick change detection every frame).
+      this.outside(() => { gsap.killTweensOf?.(page); playPage(gsap, page); });
     });
     this.cleanups.push(() => nav.unsubscribe());
 

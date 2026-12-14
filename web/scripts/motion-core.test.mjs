@@ -93,3 +93,12 @@ test('pressIn scales down and pressOut restores', () => {
   assert.equal(g.calls[0][2].scale, 0.97);
   assert.equal(g.calls[1][2].scale, 1);
 });
+
+test('shouldRunMotion is off for reduced motion, save-data and low-core devices', () => {
+  const ok = { reducedMotion: false, saveData: false, cores: 8 };
+  assert.equal(core.shouldRunMotion(ok), true);
+  assert.equal(core.shouldRunMotion({ ...ok, reducedMotion: true }), false);
+  assert.equal(core.shouldRunMotion({ ...ok, saveData: true }), false);
+  assert.equal(core.shouldRunMotion({ ...ok, cores: 2 }), false);
+  assert.equal(core.shouldRunMotion({ ...ok, cores: 4 }), true);
+});

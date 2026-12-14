@@ -10,6 +10,11 @@ export interface MotionGsap {
   killTweensOf?(target: unknown): void;
 }
 
+/** Motion runs unless the visitor asked for less, is saving data, or the device has fewer than 4 cores. */
+export function shouldRunMotion(env: { reducedMotion: boolean; saveData: boolean; cores: number }): boolean {
+  return !env.reducedMotion && !env.saveData && env.cores >= 4;
+}
+
 export const REVEAL_SELECTOR = 'article, .card, .stat, .trip-card, .booking-card, .expense-card, .state-card, li.item, tr';
 export const EXCLUDE_SELECTOR = '.auth-card, .register-card, .verify-card, .page-shell, .modal-backdrop, [data-no-motion]';
 const MAX_REVEAL = 24;

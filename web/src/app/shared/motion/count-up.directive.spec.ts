@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { gsap } from 'gsap';
 import { CountUpDirective } from './count-up.directive';
 import { MotionService } from './motion.service';
 
@@ -32,6 +33,18 @@ describe('CountUpDirective', () => {
     f.detectChanges();
     await until(() => f.nativeElement.querySelector('span').textContent, '₹12,500');
     expect(f.nativeElement.querySelector('span').textContent).toBe('₹12,500');
+  });
+
+  it('starts the count outside Angular', async () => {
+    stubMotion(false);
+    await service.start(root);
+    let inZone = null as boolean | null;
+    const real = gsap.to.bind(gsap);
+    spyOn(gsap, 'to').and.callFake(((...a: any[]) => { if (inZone === null) inZone = NgZone.isInAngularZone(); return (real as any)(...a); }) as any);
+    const f = TestBed.createComponent(HostComponent);
+    TestBed.inject(NgZone).run(() => f.detectChanges());
+    await until(() => (inZone === null ? 'n' : 'y'), 'y');
+    expect(inZone as boolean | null).toBe(false);
   });
 
   it('leaves the text untouched under reduced motion', async () => {

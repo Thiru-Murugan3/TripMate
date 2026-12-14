@@ -31,7 +31,7 @@ export class CountUpDirective implements AfterViewInit, OnDestroy {
     });
     this.observer.observe(text, { characterData: true });
     const write = new Proxy(proxy, { set: (o, k, v) => { this.writing = true; (o as any)[k] = v; queueMicrotask(() => (this.writing = false)); return true; } });
-    this.tween = countUp(gsap, write, target);
+    this.tween = this.motion.outside(() => countUp(gsap, write, target));
     this.observer.takeRecords();
     if (!this.tween) this.observer.disconnect();
   }
