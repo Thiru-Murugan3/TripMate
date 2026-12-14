@@ -63,9 +63,9 @@ describe('MotionService', () => {
 import { Component } from '@angular/core';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 
-@Component({ standalone: true, template: 'a' }) class AComponent {}
-@Component({ standalone: true, template: 'b' }) class BComponent {}
-@Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' }) class HostComponent {}
+@Component({ standalone: true, selector: 'app-a', template: 'a' }) class AComponent {}
+@Component({ standalone: true, selector: 'app-b', template: 'b' }) class BComponent {}
+@Component({ standalone: true, selector: 'app-host', imports: [RouterOutlet], template: '<router-outlet />' }) class HostComponent {}
 
 describe('MotionService route transitions', () => {
   let service: MotionService;

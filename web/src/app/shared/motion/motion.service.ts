@@ -19,20 +19,25 @@ export class MotionService {
   private readonly cleanups: Array<() => void> = [];
   private started = false;
   gsap: MotionGsap | null = null;
+  private resolveReady!: (g: MotionGsap | null) => void;
+  /** Settles once start() has decided: GSAP when motion runs, null when it never will. */
+  readonly ready = new Promise<MotionGsap | null>((res) => { this.resolveReady = res; });
 
   async start(root: HTMLElement | null = document.querySelector<HTMLElement>('.main-content')): Promise<void> {
     if (this.started || typeof window === 'undefined' || !root) return;
     const env = detectEnv();
-    if (!shouldAnimate(env) || env.saveData) return;
+    if (!shouldAnimate(env) || env.saveData) { this.resolveReady(null); return; }
     this.started = true;
     try {
       const mod: any = await import('gsap');
       const gsap = (mod.gsap ?? mod.default) as MotionGsap;
-      if (!this.started || !gsap) return;
+      if (!this.started || !gsap) { this.resolveReady(null); return; }
       this.gsap = gsap;
+      this.resolveReady(gsap);
       this.zone.runOutsideAngular(() => this.attach(gsap, root));
     } catch {
       this.gsap = null; // the app simply stays static
+      this.resolveReady(null);
     }
   }
 
