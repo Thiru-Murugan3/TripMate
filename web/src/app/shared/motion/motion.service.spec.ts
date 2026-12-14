@@ -59,3 +59,54 @@ describe('MotionService', () => {
     expect(gsap.getTweensOf(a).length).toBe(0);
   });
 });
+
+import { Component } from '@angular/core';
+import { Router, RouterOutlet, provideRouter } from '@angular/router';
+
+@Component({ standalone: true, template: 'a' }) class AComponent {}
+@Component({ standalone: true, template: 'b' }) class BComponent {}
+@Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' }) class HostComponent {}
+
+describe('MotionService route transitions', () => {
+  let service: MotionService;
+  let router: Router;
+  let host: HTMLElement;
+  const page = () => host.querySelector(':scope > :not(router-outlet)') as HTMLElement;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([
+      { path: 'a', component: AComponent }, { path: 'b', component: BComponent }, { path: 'a2', component: AComponent },
+    ])] });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    host = fixture.nativeElement as HTMLElement;
+    host.classList.add('main-content');
+    document.body.appendChild(host);
+    router = TestBed.inject(Router);
+    service = TestBed.inject(MotionService);
+    stubMotion(false);
+    await router.navigateByUrl('/a');   // first navigation is never animated
+    await service.start(host);
+  });
+  afterEach(() => { service.stop(); host.remove(); });
+
+  it('animates moving to a different screen', async () => {
+    await router.navigateByUrl('/b');
+    expect(gsap.getTweensOf(page()).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the page still when only query params change', async () => {
+    await router.navigateByUrl('/a?tab=1');
+    await router.navigateByUrl('/a?tab=2');
+    expect(gsap.getTweensOf(page()).length).toBe(0);
+  });
+
+  it('never leaves the page hidden after rapid navigation', async () => {
+    await router.navigateByUrl('/b');
+    await router.navigateByUrl('/a2');
+    await router.navigateByUrl('/b');
+    gsap.globalTimeline.progress(1);
+    expect(getComputedStyle(page()).opacity).toBe('1');
+    expect(gsap.getTweensOf(page()).length).toBeLessThanOrEqual(1);
+  });
+});

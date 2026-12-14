@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
+import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { detectEnv, shouldAnimate } from '../../features/auth/motion/auth-motion.core';
-import { MotionGsap, hoverLift, openOverlay, playReveal, pressIn, pressOut, revealTargets } from './motion.core';
+import { MotionGsap, hoverLift, isSameScreen, openOverlay, playPage, playReveal, pressIn, pressOut, revealTargets } from './motion.core';
 
 const PRESS_SELECTOR = 'button, a, [role="button"], [role="tab"], .trip-card, .card';
 const HOVER_SELECTOR = '.card, .trip-card, .booking-card, .expense-card';
@@ -13,6 +14,7 @@ const OVERLAY_SELECTOR = '.modal-backdrop .modal, .modal-backdrop .modal-content
 @Injectable({ providedIn: 'root' })
 export class MotionService {
   private readonly zone = inject(NgZone);
+  private readonly router = inject(Router);
   private readonly seen = new WeakSet<Element>();
   private readonly cleanups: Array<() => void> = [];
   private started = false;
@@ -66,6 +68,21 @@ export class MotionService {
     observer.observe(document.body, { childList: true, subtree: true });
     this.cleanups.push(() => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); });
 
+    // Page transition: only real screen changes, never query-param-only navigations or the first load.
+    let previous: ActivatedRouteSnapshot = leaf(this.router.routerState.snapshot.root);
+    const nav = this.router.events.subscribe((event) => {
+      if (!(event instanceof NavigationEnd)) return;
+      const next = leaf(this.router.routerState.snapshot.root);
+      const same = isSameScreen(previous, next);
+      previous = next;
+      if (same) return;
+      const page = root.querySelector(':scope > :not(router-outlet)');
+      if (!page) return;
+      gsap.killTweensOf?.(page);
+      playPage(gsap, page);
+    });
+    this.cleanups.push(() => nav.unsubscribe());
+
     const on = (type: string, fn: (e: Event) => void) => {
       document.addEventListener(type, fn, true);
       this.cleanups.push(() => document.removeEventListener(type, fn, true));
@@ -84,4 +101,10 @@ export class MotionService {
       on('pointerout', lift(false));
     }
   }
+}
+
+function leaf(snapshot: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+  let route = snapshot;
+  while (route.firstChild) route = route.firstChild;
+  return route;
 }
