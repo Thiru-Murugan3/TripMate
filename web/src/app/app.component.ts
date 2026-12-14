@@ -2,6 +2,7 @@ import { DevicePermissionsComponent } from './shared/components/device-permissio
 import { AfterViewInit, Component, NgZone, OnDestroy } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
+import { MotionService } from './shared/motion/motion.service';
 
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { MobileNavigationComponent } from './shared/components/mobile-navigation/mobile-navigation.component';
@@ -89,7 +90,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     this.selectionGestureStartedInField = false;
   };
 
-  constructor(private readonly router: Router, private readonly zone: NgZone) {
+  constructor(private readonly router: Router, private readonly zone: NgZone, private readonly motion: MotionService) {
     this.showAppShell = !this.isAuthOnlyRoute(window.location.pathname);
 
     this.routerSubscription = this.router.events
@@ -117,12 +118,14 @@ export class AppComponent implements OnDestroy, AfterViewInit {
 
   ngAfterViewInit(): void {
     window.addEventListener('suttru:invitation-link', this.openNativeInvitation);
+    void this.motion.start();
     // Native launch data can arrive before Angular finishes its initial navigation.
     setTimeout(this.openNativeInvitation, 0);
   }
 
   ngOnDestroy(): void {
     window.removeEventListener('suttru:invitation-link', this.openNativeInvitation);
+    this.motion.stop();
     this.routerSubscription.unsubscribe();
     document.removeEventListener('pointerdown', this.handlePointerDownCapture, true);
     document.removeEventListener('click', this.handleClickCapture, true);

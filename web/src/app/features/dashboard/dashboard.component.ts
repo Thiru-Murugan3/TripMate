@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Trip, TripType, TripDashboard, CreateTripRequest } from '../../core/models/trip.model';
 import { findMissedTrip } from '../../core/utils/missed-trip.util';
 import { formatDateRange } from '../../core/utils/date-range';
+import { CountUpDirective } from "../../shared/motion/count-up.directive";
 import { MissedTripDialogComponent } from '../../shared/components/missed-trip-dialog/missed-trip-dialog.component';
 
 interface DisplayTrip {
@@ -39,7 +40,7 @@ interface PopularDestination {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, MissedTripDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, MissedTripDialogComponent, CountUpDirective],
   template: `
     <div class="home-page">
       <app-missed-trip-dialog
@@ -220,7 +221,7 @@ interface PopularDestination {
                     <div class="progress-bar-fill" [style.width.%]="trip.progress"></div>
                   </div>
                   <div class="budget-meta">
-                    <span>Spent: <strong>{{ trip.spent }}</strong></span>
+                    <span>Spent: <strong appCountUp>{{ trip.spent }}</strong></span>
                     <span>Limit: <strong>{{ trip.limit }}</strong></span>
                   </div>
                 </div>

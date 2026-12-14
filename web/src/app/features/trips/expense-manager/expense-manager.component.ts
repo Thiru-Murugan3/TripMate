@@ -1,3 +1,4 @@
+import { CountUpDirective } from '../../../shared/motion/count-up.directive';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -42,7 +43,7 @@ interface SplitDraft {
 @Component({
   selector: 'app-expense-manager',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, CountUpDirective],
   styleUrls: ['./expense-premium.scss'],
   template: `
     <section class="expense-page">
@@ -77,11 +78,11 @@ interface SplitDraft {
         <div class="budget-summary">
           <article>
             <span>Total Budget</span>
-            <strong>{{ formatCurrency(summary?.totalTripBudget || trip.budget || 0) }}</strong>
+            <strong appCountUp>{{ formatCurrency(summary?.totalTripBudget || trip.budget || 0) }}</strong>
           </article>
           <article>
             <span>Total Spent</span>
-            <strong class="spent">{{ formatCurrency(summary?.totalExpenses || 0) }}</strong>
+            <strong class="spent" appCountUp>{{ formatCurrency(summary?.totalExpenses || 0) }}</strong>
           </article>
           <article>
             <span>Remaining</span>
@@ -91,7 +92,7 @@ interface SplitDraft {
           </article>
           <article>
             <span>Budget Used</span>
-            <strong>{{ formatPercent(summary?.budgetUtilizationPercentage || 0) }}</strong>
+            <strong appCountUp>{{ formatPercent(summary?.budgetUtilizationPercentage || 0) }}</strong>
           </article>
         </div>
 
